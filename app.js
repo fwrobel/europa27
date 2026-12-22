@@ -602,6 +602,7 @@ function render() {
   document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === view.tab));
   if (view.after) view.after();
   window.scrollTo(0, 0);
+  renderedDay = todayISO();
 }
 
 /* =========================================================
@@ -674,11 +675,27 @@ function forgetKey() {
   location.reload();
 }
 
+/* Se o dia mudou enquanto o app estava aberto ou em segundo plano, redesenha as telas que dependem da data. */
+let renderedDay = null;
+const DATE_VIEWS = ['', 'hoje', 'roteiro', 'mais'];
+function refreshIfDayChanged() {
+  if (!T || document.visibilityState === 'hidden') return;
+  const day = todayISO();
+  if (day === renderedDay) return;
+  renderedDay = day;
+  const name = location.hash.replace(/^#\/?/, '').split('/')[0];
+  if (DATE_VIEWS.includes(name)) render();
+}
+
 unlock().then((data) => {
   T = data;
   document.body.classList.remove('locked');
   window.addEventListener('hashchange', render);
   render();
+  document.addEventListener('visibilitychange', refreshIfDayChanged);
+  window.addEventListener('pageshow', refreshIfDayChanged);
+  window.addEventListener('focus', refreshIfDayChanged);
+  setInterval(refreshIfDayChanged, 60 * 1000);
 }).catch((e) => {
   $('#view').innerHTML = `<div class="card empty">${esc(e.message)}</div>`;
 });
