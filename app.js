@@ -225,6 +225,36 @@ function bindDayNote(day) {
   };
 }
 
+/* O desenho de vocês três, com o beagle "falando" a mensagem do dia. */
+function buddyCard(msg, kicker = 'O copiloto de quatro patas diz') {
+  if (!T.foto) return '';
+  return `
+  <section class="buddy">
+    <img src="${T.foto}" alt="Desenho de vocês dois com o beagle">
+    <div class="bubble">
+      <div class="kicker">🐾 ${esc(kicker)}</div>
+      <p>${esc(msg)}</p>
+    </div>
+  </section>`;
+}
+
+function buddyLineForDay(day) {
+  const last = day.n === T.dias.length;
+  if (last) return 'Último dia… já estou com saudade da viagem. Boa volta pra casa! 🏡';
+  if (day.transportes.length) {
+    const m = T.transportes[day.transportes[0]];
+    const trecho = m.trecho.split('→').map((p) => cityName(p.trim())).join(' → ');
+    const tipo = (m.tipo || 'viagem').toLowerCase();
+    return `Hoje é dia de ${tipo}: ${trecho}. Passaporte à mão e lanchinho na mochila! 🎒`;
+  }
+  const city = cityName(day.titulo);
+  if (day.agenda.length) {
+    const first = T.agenda[day.agenda[0]];
+    return `Dia ${day.n} em ${city}! Primeira parada: ${first.atividade}. Sapato confortável, hein? 👟`;
+  }
+  return `Dia ${day.n} em ${city}. Dia livre: explorem sem pressa e me contem tudo nas notas! 📝`;
+}
+
 /* =========================================================
    Telas
    ========================================================= */
@@ -251,6 +281,7 @@ function viewHoje() {
           <span class="pill">${cities.length} cidades</span>
         </div>
       </section>
+      ${buddyCard((T.dicas && T.dicas[today]) || `Faltam ${left} dias e eu já estou contando junto com vocês! 🐶`, 'Dica do dia do copiloto')}
       <div class="section"><h2>Primeiro dia</h2>
         <a class="card" href="#/dia/${inicio}">
           <div class="kicker"><span>Dia 1 · ${fmtDayWeek(inicio)}</span><span class="chev">›</span></div>
@@ -272,11 +303,12 @@ function viewHoje() {
       html: `${sim}
       <section class="hero"><div class="kicker">Viagem concluída</div><h2>Bem-vindos de volta!</h2>
       <div class="sub">${fmtDayWeek(inicio)} – ${fmtDayWeek(fim)} · ${cities.length} cidades</div></section>
+      ${buddyCard('Que viagem! Agora é hora de relembrar tudo no diário. Eu quero ouvir cada história! 🐶')}
       <div class="section"><a class="btn primary block" href="#/notas">Ver o diário da viagem</a></div>`,
     };
   }
   const day = T.dias.find((d) => d.data === today);
-  return { title: 'Hoje', tab: 'hoje', html: sim + dayHero(day) + dayBody(day), after: bindDayNote(day) };
+  return { title: 'Hoje', tab: 'hoje', html: sim + dayHero(day) + buddyCard(buddyLineForDay(day)) + dayBody(day), after: bindDayNote(day) };
 }
 
 function viewRoteiro() {
@@ -449,6 +481,11 @@ function viewMais() {
   return {
     title: 'Mais', tab: 'mais',
     html: `
+    ${T.foto ? `<section class="team">
+      <img src="${T.foto}" alt="Desenho de vocês dois com o beagle">
+      <div><div class="team-title">Equipe Europa 27</div>
+      <div class="muted small">2 viajantes + 1 copiloto de quatro patas</div></div>
+    </section>` : ''}
     <div class="group">
       ${link('#/orcamento', '💰', 'Orçamento', 'Planejado por categoria e por cidade, câmbio')}
       ${link('#/checklist', '✅', 'Checklist', 'Tarefas antes da viagem')}
