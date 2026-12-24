@@ -130,7 +130,7 @@ const UI_EN = {
   'Senha': 'Password', 'Entrar': 'Enter', 'Verificando…': 'Checking…', 'Senha incorreta.': 'Wrong password.',
   'Dados da viagem não encontrados.': 'Trip data not found.',
   // animações
-  'Toque para pular': 'Tap to skip', 'Boa viagem!': 'Have a great trip!', 'Vamos lá!': "Let's go!",
+  'Pular': 'Skip', 'Boa viagem!': 'Have a great trip!', 'Vamos lá!': "Let's go!",
   'Hoje começa a Europa 2027! Passaporte na mão e coração cheio. 🐾': 'Europe 2027 starts today! Passport in hand and heart full. 🐾',
   'Bem-vindos a {c}!': 'Welcome to {c}!', 'Primeiro dia em {c}. Aproveitem cada minuto!': 'First day in {c}. Enjoy every minute!',
 };
@@ -482,7 +482,6 @@ function buddyLineForDay(day) {
    Animações: abertura com a rota, placar, copiloto e festas.
    Quem liga "reduzir movimento" no celular vê o app sem animação.
    ========================================================= */
-const INTRO_KEY = 'europa27-abertura';
 const FESTA_KEY = 'europa27-festa';
 const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -492,15 +491,13 @@ const PLANE = 'M12,0Q12,-1.6 9,-1.6L3,-1.6L-3,-10L-6,-10L-2,-1.6L-8,-1.6L-11,-5L
 let introDone = Promise.resolve();
 let hojeAnimated = false;
 
-/* Abertura: o aviãozinho desenha a rota e as cidades acendem. Uma vez por dia. */
+/* Abertura: o aviãozinho desenha a rota e as cidades acendem. Toda vez que o app abre. */
 function playIntro() {
-  const today = todayISO();
-  if (calm() || localStorage.getItem(INTRO_KEY) === today) return Promise.resolve();
+  if (calm()) return Promise.resolve();
   const stops = [{ k: 'curitiba', name: 'Curitiba' },
     ...T.estadias.map((s) => ({ k: plain(s.cidade), name: cityName(s.cidade) })),
     { k: 'curitiba', name: 'Curitiba' }].filter((s) => MAP_POS[s.k]);
   if (stops.length < 3) return Promise.resolve();
-  localStorage.setItem(INTRO_KEY, today);
 
   let path = `M${MAP_POS[stops[0].k]}`;
   const prefixes = [];
@@ -518,13 +515,14 @@ function playIntro() {
   }).join('');
   const el = document.createElement('div');
   el.className = 'intro';
-  el.setAttribute('aria-hidden', 'true');
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', LANG === 'en' ? 'Europe 2027' : 'Europa 2027');
   el.innerHTML = `
     <h2>${LANG === 'en' ? 'Europe 2027' : 'Europa 2027'}</h2>
     <div class="sub">${fmtDay(T.viagem.inicio)} – ${fmtDay(T.viagem.fim)}</div>
     <svg viewBox="10 50 360 400"><path class="ghost" d="${path}"/><path class="trail" d="${path}"/><path class="measure" d=""/>
       ${cities}<path class="plane" d="${PLANE}" transform="translate(${MAP_POS.curitiba})"/></svg>
-    <div class="skip">${t('Toque para pular')}</div>`;
+    <button type="button" class="skip">${t('Pular')} ›</button>`;
   document.body.appendChild(el);
 
   const trail = el.querySelector('.trail'), plane = el.querySelector('.plane'), measure = el.querySelector('.measure');
@@ -544,7 +542,7 @@ function playIntro() {
       el.classList.add('out');
       setTimeout(() => { el.remove(); resolve(); }, 450);
     };
-    el.addEventListener('click', finish);
+    el.querySelector('.skip').addEventListener('click', finish);
     const step = (ts) => {
       if (finished) return;
       if (start == null) start = ts + 500; // meio segundo só com o título
