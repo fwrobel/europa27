@@ -4,6 +4,156 @@ let T; // dados da viagem, preenchidos depois de desbloquear
 const NOTES_KEY = 'europa27-notas-v1';
 const SIM_KEY = 'europa27-simular-dia';
 const KEY_KEY = 'europa27-chave-v1';
+const LANG_KEY = 'europa27-idioma';
+
+/* =========================================================
+   Idioma: português (padrão) ou inglês
+   t(texto)  -> textos da interface
+   d(texto)  -> textos que vêm da planilha (traduções em T.en)
+   ========================================================= */
+let LANG = localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'pt';
+
+const UI_EN = {
+  // navegação
+  'Hoje': 'Today', 'Roteiro': 'Itinerary', 'Reservas': 'Bookings', 'Notas': 'Notes', 'Mais': 'More',
+  'Voltar': 'Back',
+  // geral
+  'a preencher': 'to be filled in', 'horário a preencher': 'time to be filled in', '(nome a preencher)': '(name to be filled in)',
+  'Copiado — cole onde quiser': 'Copied — paste it anywhere',
+  '{n} noite': '{n} night', '{n} noites': '{n} nights',
+  '+{h}h em relação a Curitiba': '+{h}h vs. Curitiba',
+  'Libra (GBP)': 'Pound (GBP)', 'Euro (EUR)': 'Euro (EUR)', 'Franco suíço (CHF)': 'Swiss franc (CHF)',
+  // cartões
+  'Hospedagem em {c}': 'Stay in {c}', 'Check-in': 'Check-in', 'Check-out': 'Check-out',
+  'a partir das {h}': 'from {h}', 'até {h}': 'until {h}', 'Endereço': 'Address', 'Reserva': 'Booking',
+  'Cancelamento grátis': 'Free cancellation', 'até {d}': 'until {d}', 'Valor': 'Price',
+  '📍 Abrir no mapa': '📍 Open in maps', 'Transporte': 'Transport', 'Saída': 'Departure', 'De': 'From', 'Para': 'To',
+  'Chegada': 'Arrival', 'Companhia': 'Carrier', '📍 Local de embarque': '📍 Departure point',
+  'horário livre': 'flexible time', '📍 Como chegar': '📍 Directions',
+  'Dia {n} de {t}': 'Day {n} of {t}', 'Deslocamento': 'Getting there', '🧳 Saída de {c}': '🧳 Leaving {c}',
+  'Check-in hoje': 'Check-in today', 'Onde vocês dormem': "Where you're sleeping", 'Programação': 'Plan for the day',
+  'Nenhuma atividade planejada para este dia.': 'No activities planned for this day.',
+  'Minhas notas do dia': 'My notes for the day',
+  'Anote o que quiser sobre este dia… (fica só neste celular)': 'Write anything about this day… (stays on this phone only)',
+  'Salvando…': 'Saving…', 'Salvo ✓': 'Saved ✓',
+  // copiloto
+  'O copiloto de quatro patas diz': 'The four-legged co-pilot says', 'Dica do dia do copiloto': "Co-pilot's tip of the day",
+  'Desenho de vocês dois com o beagle': 'Drawing of the two of you with the beagle',
+  'Último dia… já estou com saudade da viagem. Boa volta pra casa! 🏡': 'Last day… I already miss this trip. Safe travels home! 🏡',
+  'Hoje é dia de {tipo}: {trecho}. Passaporte à mão e lanchinho na mochila! 🎒': "Today is {tipo} day: {trecho}. Passport handy and snacks in the backpack! 🎒",
+  'Dia {n} em {c}! Primeira parada: {a}. Sapato confortável, hein? 👟': 'Day {n} in {c}! First stop: {a}. Comfy shoes, okay? 👟',
+  'Dia {n} em {c}. Dia livre: explorem sem pressa e me contem tudo nas notas! 📝': 'Day {n} in {c}. Free day: explore at your own pace and tell me everything in the notes! 📝',
+  'Faltam {n} dias e eu já estou contando junto com vocês! 🐶': "{n} days to go and I'm counting down with you! 🐶",
+  'Que viagem! Agora é hora de relembrar tudo no diário. Eu quero ouvir cada história! 🐶': 'What a trip! Time to relive it all in the journal. I want to hear every story! 🐶',
+  'Faltam {n} dias · {m}': '{n} days to go · {m}',
+  // hoje
+  'Prévia: mostrando o app como se hoje fosse {d}.': 'Preview: showing the app as if today were {d}.',
+  'Alterar em Mais': 'Change in More', 'Faltam': 'Countdown', 'dia para a viagem': 'day to go', 'dias para a viagem': 'days to go',
+  '{n} dias': '{n} days', '{n} cidades': '{n} cities', 'Primeiro dia': 'First day', 'Dia {n}': 'Day {n}',
+  'Ver deslocamento e detalhes': 'See travel and details', 'Antes de viajar': 'Before the trip',
+  '{n} tarefa pendente': '{n} pending task', '{n} tarefas pendentes': '{n} pending tasks', 'Próxima: {t}': 'Next: {t}',
+  'Viagem concluída': 'Trip complete', 'Bem-vindos de volta!': 'Welcome back!', 'Ver o diário da viagem': 'See the trip journal',
+  // roteiro
+  'Em trânsito': 'In transit', '{n} atividade': '{n} activity', '{n} atividades': '{n} activities', 'Dia livre': 'Free day',
+  ' · hoje': ' · today',
+  // reservas
+  '🏨 Hospedagens': '🏨 Stays', '🚆 Transportes': '🚆 Transport',
+  '{n} informação ainda falta na planilha (nomes, endereços, horários ou códigos).': '{n} detail is still missing from the spreadsheet (names, addresses, times or codes).',
+  '{n} informações ainda faltam na planilha (nomes, endereços, horários ou códigos).': '{n} details are still missing from the spreadsheet (names, addresses, times or codes).',
+  // notas
+  '＋ Nova nota': '＋ New note', '⇪ Exportar tudo': '⇪ Export all',
+  'As notas ficam guardadas só neste celular. Use “Exportar tudo” de vez em quando para ter uma cópia.': 'Notes are stored on this phone only. Use “Export all” now and then to keep a copy.',
+  'Notas gerais': 'General notes', 'Editar': 'Edit', 'Compartilhar': 'Share', 'Nenhuma nota ainda.': 'No notes yet.',
+  'Diário (notas por dia)': 'Journal (notes by day)',
+  'Abra um dia no Roteiro para escrever a nota daquele dia.': 'Open a day in the Itinerary to write a note for that day.',
+  'Notas — Europa 2027': 'Notes — Europe 2027', 'Nota — Europa 2027': 'Note — Europe 2027',
+  'Nova nota': 'New note', 'Editar nota': 'Edit note', 'Escreva sua nota…': 'Write your note…', 'Salvar': 'Save', 'Apagar': 'Delete',
+  'Nota salva': 'Note saved', 'Nota apagada': 'Note deleted', 'Apagar esta nota? Não dá para desfazer.': "Delete this note? This can't be undone.",
+  'Europa 2027 — minhas notas': 'Europe 2027 — my notes', 'Exportado em {d}': 'Exported on {d}', 'NOTAS GERAIS': 'GENERAL NOTES',
+  '(nenhuma)': '(none)', 'DIÁRIO': 'JOURNAL',
+  // mais
+  'Equipe Europa 27': 'Team Europe 27', '2 viajantes + 1 copiloto de quatro patas': '2 travelers + 1 four-legged co-pilot',
+  'Idioma': 'Language',
+  'Orçamento': 'Budget', 'Planejado por categoria e por cidade, câmbio': 'Planned by category and city, exchange rates',
+  'Checklist': 'Checklist', 'Tarefas antes da viagem': 'Tasks before the trip',
+  'Informações úteis': 'Useful info', 'Emergência, fuso horário, tomadas': 'Emergency, time zones, plugs',
+  'Documentos': 'Documents', 'Passagens, ingressos e seguro': 'Tickets, passes and insurance',
+  'Prévia': 'Preview', 'Ver a tela “Hoje” como se fosse um dia da viagem:': 'See the “Today” screen as if it were a trip day:',
+  'Data real ({d})': 'Real date ({d})', 'Antes da viagem': 'Before the trip',
+  'Dados da planilha “{p}”': 'Data from the spreadsheet “{p}”', 'atualizados em {d}': 'updated on {d}',
+  '🔒 Esquecer senha neste celular': '🔒 Forget password on this phone',
+  'Esquecer a senha neste celular? Vai ser preciso digitá-la de novo (com internet ou não). As notas não são apagadas.': "Forget the password on this phone? You'll need to type it again (online or offline). Your notes won't be deleted.",
+  // orçamento
+  'Total planejado': 'Total planned', 'Meta {v}': 'Goal {v}', '{v} acima': '{v} over', '{v} abaixo': '{v} under',
+  'Por pessoa': 'Per person', 'Por dia de viagem': 'Per trip day', 'Por categoria': 'By category', 'Por cidade': 'By city',
+  'Cidade': 'City', 'Comida/dia*': 'Food/day*', 'Total': 'Total',
+  '* alimentação por pessoa por dia. Os totais por cidade não incluem passagens nem os extras abaixo.': '* food per person per day. City totals exclude tickets and the extras below.',
+  'Extras da viagem': 'Trip extras', 'Câmbio usado no planejamento': 'Exchange rates used for planning',
+  'Moeda': 'Currency', 'Cotação': 'Rate', 'Com IOF/spread': 'With IOF/spread',
+  'Cotações de referência da planilha, não são em tempo real.': 'Reference rates from the spreadsheet, not live.',
+  // checklist
+  'Pendentes ({n})': 'Pending ({n})', 'Feitas ({n})': 'Done ({n})', 'Tudo feito! 🎉': 'All done! 🎉',
+  // úteis
+  'Emergência': 'Emergency',
+  'Emergência geral (Europa toda, inclusive Reino Unido)': 'General emergency (all of Europe, including the UK)',
+  'Reino Unido — emergência': 'UK — emergency', 'França — polícia': 'France — police', 'França — ambulância (SAMU)': 'France — ambulance (SAMU)',
+  'Suíça — polícia': 'Switzerland — police', 'Suíça — ambulância': 'Switzerland — ambulance',
+  'Na dúvida, ligue 112: funciona em todos os países do roteiro, mesmo de celular estrangeiro.': 'When in doubt, call 112: it works in every country on the trip, even from a foreign phone.',
+  'Fuso horário (em relação a Curitiba)': 'Time zone (vs. Curitiba)', 'Londres · 18–23 mar': 'London · Mar 18–23',
+  'Amsterdã, Paris, Suíça · até 27 mar': 'Amsterdam, Paris, Switzerland · until Mar 27',
+  'A partir de 28 mar (horário de verão europeu)': 'From Mar 28 (European summer time)',
+  'Na madrugada de 28/03 os relógios na Europa adiantam 1 hora — vocês estarão em Paris. O celular ajusta sozinho.': 'In the early hours of March 28, clocks in Europe go forward 1 hour — you will be in Paris. Your phone adjusts automatically.',
+  'Tomadas': 'Plugs', 'Reino Unido': 'United Kingdom', 'tipo G (3 pinos retangulares)': 'type G (3 rectangular pins)',
+  'Holanda e França': 'Netherlands and France', 'tipos C, E, F': 'types C, E, F', 'Suíça': 'Switzerland', 'tipo J': 'type J',
+  'A tomada suíça (J) aceita plugue tipo C (2 pinos finos), mas não os plugues grossos E/F. Leve adaptador.': 'Swiss sockets (J) take type C plugs (2 thin pins), but not the thick E/F plugs. Bring an adapter.',
+  'Moedas': 'Currencies', 'Seguro viagem e contatos': 'Travel insurance and contacts',
+  'A preencher: seguradora, nº da apólice e telefone de assistência 24h; consulados do Brasil nas cidades do roteiro.': 'To be filled in: insurer, policy number and 24h assistance phone; Brazilian consulates in the cities on the trip.',
+  // documentos
+  'Ainda não há documentos.': 'No documents yet.',
+  'Perto da viagem, os PDFs e QR codes de passagens, ingressos e seguro entram aqui e ficam disponíveis sem internet.': 'Closer to the trip, the PDFs and QR codes for tickets, passes and insurance will go here and work offline.',
+  // senha
+  'Acesso protegido': 'Protected access', 'Digite a senha da viagem. Ela é pedida só uma vez neste celular.': "Enter the trip password. You'll only be asked once on this phone.",
+  'Senha': 'Password', 'Entrar': 'Enter', 'Verificando…': 'Checking…', 'Senha incorreta.': 'Wrong password.',
+  'Dados da viagem não encontrados.': 'Trip data not found.',
+};
+
+function t(s, vars) {
+  let out = (LANG === 'en' && UI_EN[s]) || s;
+  if (vars) out = out.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
+  return out;
+}
+function d(s) {
+  if (!s || LANG !== 'en') return s;
+  return (T && T.en && T.en[s]) || UI_EN[s] || s;
+}
+const plural = (n, one, many) => t(n === 1 ? one : many, { n });
+
+function setLang(lang) {
+  LANG = lang === 'en' ? 'en' : 'pt';
+  localStorage.setItem(LANG_KEY, LANG);
+  applyChrome();
+}
+function applyChrome() {
+  document.documentElement.lang = LANG === 'en' ? 'en' : 'pt-BR';
+  document.querySelectorAll('.tabbar a').forEach((a) => {
+    const label = { hoje: 'Hoje', roteiro: 'Roteiro', reservas: 'Reservas', notas: 'Notas', mais: 'Mais' }[a.dataset.tab];
+    a.querySelector('span').textContent = t(label);
+  });
+  $('#back').setAttribute('aria-label', t('Voltar'));
+}
+const langSwitch = () => `
+  <nav class="seg lang">
+    <a href="#" data-lang="pt" class="${LANG === 'pt' ? 'active' : ''}">🇧🇷 Português</a>
+    <a href="#" data-lang="en" class="${LANG === 'en' ? 'active' : ''}">🇬🇧 English</a>
+  </nav>`;
+function bindLangSwitch(onChange) {
+  document.querySelectorAll('[data-lang]').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (a.dataset.lang === LANG) return;
+    setLang(a.dataset.lang);
+    onChange();
+  }));
+}
 
 /* =========================================================
    Utilidades
@@ -11,18 +161,30 @@ const KEY_KEY = 'europa27-chave-v1';
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const MES = {
+  pt: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+};
+const SEMANA = {
+  pt: ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'],
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+};
+const locale = () => (LANG === 'en' ? 'en-US' : 'pt-BR');
 
-const toDate = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+const toDate = (iso) => { const [y, m, dd] = iso.split('-').map(Number); return new Date(y, m - 1, dd); };
 const isoOf = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 const diffDays = (a, b) => Math.round((toDate(b) - toDate(a)) / 86400000);
-const fmtDay = (iso) => { const d = toDate(iso); return `${d.getDate()} ${MES[d.getMonth()]}`; };
-const fmtDayWeek = (iso) => `${SEMANA[toDate(iso).getDay()]}, ${fmtDay(iso)}`;
+const weekday = (iso) => SEMANA[LANG][toDate(iso).getDay()];
+const fmtDay = (iso) => {
+  const x = toDate(iso);
+  return LANG === 'en' ? `${MES.en[x.getMonth()]} ${x.getDate()}` : `${x.getDate()} ${MES.pt[x.getMonth()]}`;
+};
+const fmtDayWeek = (iso) => `${weekday(iso)}, ${fmtDay(iso)}`;
 const brl = (v) => v == null ? '—' :
-  v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  v.toLocaleString(locale(), { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const rate = (v) => 'R$ ' + v.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const mapsUrl = (q) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
-const fill = (v, label = 'a preencher') => v ? esc(v) : `<span class="missing">${label}</span>`;
+const fill = (v, label = 'a preencher') => v ? esc(d(v)) : `<span class="missing">${t(label)}</span>`;
 
 function todayISO() {
   const q = new URLSearchParams(location.search).get('hoje');
@@ -38,18 +200,23 @@ const STATUS_CLASS = {
   'Pesquisando': 'warn', 'Pendente': 'warn', 'A fazer': 'warn',
   'Cancelado': 'bad',
 };
-const badge = (s) => s ? `<span class="badge ${STATUS_CLASS[s] || 'neutral'}">${esc(s)}</span>` : '';
+const badge = (s) => s ? `<span class="badge ${STATUS_CLASS[s] || 'neutral'}">${esc(d(s))}</span>` : '';
 
-const CITY_PT = { 'Amsterdam': 'Amsterdã' };
-const cityName = (c) => CITY_PT[c] || c;
+const CITY = {
+  pt: { Amsterdam: 'Amsterdã', Amsterda: 'Amsterdã' },
+  en: { Londres: 'London', Zurique: 'Zurich', 'Amsterdã': 'Amsterdam', Amsterda: 'Amsterdam' },
+};
+const cityName = (c) => CITY[LANG][c] || c;
+const route = (s) => s.split('→').map((p) => cityName(p.trim())).join(' → ');
 
 /* Fuso em relação a Curitiba (UTC−3). Horário de verão europeu começa em 28/03/2027. */
 function timezoneLabel(dateISO, country) {
   if (!country) return '';
   const summer = dateISO >= '2027-03-28';
   const h = country === 'Reino Unido' ? (summer ? 4 : 3) : (summer ? 5 : 4);
-  return `+${h}h em relação a Curitiba`;
+  return t('+{h}h em relação a Curitiba', { h });
 }
+const currencyName = (m) => t(m === 'GBP' ? 'Libra (GBP)' : m === 'CHF' ? 'Franco suíço (CHF)' : 'Euro (EUR)');
 
 function toast(msg) {
   const el = $('#toast');
@@ -76,17 +243,17 @@ const dayNote = (iso) => loadNotes().dias[iso] || '';
 
 function exportText() {
   const n = loadNotes();
-  const lines = ['Europa 2027 — minhas notas', `Exportado em ${new Date().toLocaleString('pt-BR')}`, ''];
-  lines.push('NOTAS GERAIS');
-  if (!n.gerais.length) lines.push('(nenhuma)');
+  const lines = [t('Europa 2027 — minhas notas'), t('Exportado em {d}', { d: new Date().toLocaleString(locale()) }), ''];
+  lines.push(t('NOTAS GERAIS'));
+  if (!n.gerais.length) lines.push(t('(nenhuma)'));
   [...n.gerais].sort((a, b) => a.criada.localeCompare(b.criada)).forEach((g) => {
-    lines.push('', `• ${new Date(g.criada).toLocaleDateString('pt-BR')}`, g.texto);
+    lines.push('', `• ${new Date(g.criada).toLocaleDateString(locale())}`, g.texto);
   });
-  lines.push('', '', 'DIÁRIO');
-  const days = T.dias.filter((d) => (n.dias[d.data] || '').trim());
-  if (!days.length) lines.push('(nenhuma)');
-  days.forEach((d) => {
-    lines.push('', `Dia ${d.n} · ${fmtDayWeek(d.data)} · ${cityName(d.titulo)}`, n.dias[d.data].trim());
+  lines.push('', '', t('DIÁRIO'));
+  const days = T.dias.filter((x) => (n.dias[x.data] || '').trim());
+  if (!days.length) lines.push(t('(nenhuma)'));
+  days.forEach((x) => {
+    lines.push('', `${t('Dia {n}', { n: x.n })} · ${fmtDayWeek(x.data)} · ${route(x.titulo)}`, n.dias[x.data].trim());
   });
   return lines.join('\n');
 }
@@ -98,7 +265,7 @@ async function shareText(title, text) {
   }
   try {
     await navigator.clipboard.writeText(text);
-    toast('Copiado — cole onde quiser');
+    toast(t('Copiado — cole onde quiser'));
   } catch (_) {
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
     const a = document.createElement('a');
@@ -113,93 +280,92 @@ async function shareText(title, text) {
    Componentes
    ========================================================= */
 function stayCard(s, opts = {}) {
-  const name = s.hotel || `Hospedagem em ${cityName(s.cidade)}`;
+  const name = s.hotel || t('Hospedagem em {c}', { c: cityName(s.cidade) });
   const addrQuery = [s.hotel, s.endereco, cityName(s.cidade)].filter(Boolean).join(', ');
-  const kicker = opts.kicker || `🏨 ${cityName(s.cidade)} · ${s.noites} ${s.noites === 1 ? 'noite' : 'noites'}`;
+  const kicker = opts.kicker || `🏨 ${cityName(s.cidade)} · ${plural(s.noites, '{n} noite', '{n} noites')}`;
   return `
   <article class="card">
     <div class="kicker"><span>${kicker}</span>${badge(s.status)}</div>
-    <h3>${s.hotel ? esc(name) : `${esc(name)} <span class="missing small">(nome a preencher)</span>`}</h3>
+    <h3>${s.hotel ? esc(name) : `${esc(name)} <span class="missing small">${t('(nome a preencher)')}</span>`}</h3>
     <dl class="facts">
-      <dt>Check-in</dt><dd>${fmtDayWeek(s.chegada)}${s.checkin ? ` · a partir das ${s.checkin}` : ''}</dd>
-      <dt>Check-out</dt><dd>${fmtDayWeek(s.saida)}${s.checkout ? ` · até ${s.checkout}` : ''}</dd>
-      <dt>Endereço</dt><dd>${fill(s.endereco)}</dd>
-      <dt>Reserva</dt><dd>${fill(s.codigo)}</dd>
-      ${s.cancelamento ? `<dt>Cancelamento grátis</dt><dd>até ${/^\d{4}-/.test(s.cancelamento) ? fmtDay(s.cancelamento) : esc(s.cancelamento)}</dd>` : ''}
-      ${s.totalBRL ? `<dt>Valor</dt><dd>${brl(s.totalBRL)}</dd>` : ''}
+      <dt>${t('Check-in')}</dt><dd>${fmtDayWeek(s.chegada)}${s.checkin ? ` · ${t('a partir das {h}', { h: s.checkin })}` : ''}</dd>
+      <dt>${t('Check-out')}</dt><dd>${fmtDayWeek(s.saida)}${s.checkout ? ` · ${t('até {h}', { h: s.checkout })}` : ''}</dd>
+      <dt>${t('Endereço')}</dt><dd>${fill(s.endereco)}</dd>
+      <dt>${t('Reserva')}</dt><dd>${fill(s.codigo)}</dd>
+      ${s.cancelamento ? `<dt>${t('Cancelamento grátis')}</dt><dd>${t('até {d}', { d: /^\d{4}-/.test(s.cancelamento) ? fmtDay(s.cancelamento) : esc(s.cancelamento) })}</dd>` : ''}
+      ${s.totalBRL ? `<dt>${t('Valor')}</dt><dd>${brl(s.totalBRL)}</dd>` : ''}
     </dl>
-    ${s.obs ? `<p class="small muted">${esc(s.obs)}</p>` : ''}
+    ${s.obs ? `<p class="small muted">${esc(d(s.obs))}</p>` : ''}
     <div class="actions">
-      <a class="btn" href="${mapsUrl(addrQuery)}" target="_blank" rel="noopener">📍 Abrir no mapa</a>
+      <a class="btn" href="${mapsUrl(addrQuery)}" target="_blank" rel="noopener">${t('📍 Abrir no mapa')}</a>
     </div>
   </article>`;
 }
 
 function moveCard(m) {
   const icon = { Voo: '✈️', Trem: '🚆', 'Ônibus': '🚌', Balsa: '⛴️', Transfer: '🚐', 'Carro alugado': '🚗' }[m.tipo] || '🧭';
-  const trecho = m.trecho.split('→').map((p) => cityName(p.trim())).join(' → ');
   return `
   <article class="card">
-    <div class="kicker"><span>${icon} ${esc(m.tipo || 'Transporte')}</span>${badge(m.status)}</div>
-    <h3>${esc(trecho)}</h3>
+    <div class="kicker"><span>${icon} ${esc(d(m.tipo) || t('Transporte'))}</span>${badge(m.status)}</div>
+    <h3>${esc(route(m.trecho))}</h3>
     <dl class="facts">
-      <dt>Saída</dt><dd>${fmtDayWeek(m.data)} · ${fill(m.hora, 'horário a preencher')}</dd>
-      <dt>De</dt><dd>${fill(m.origem)}</dd>
-      <dt>Para</dt><dd>${fill(m.destino)}</dd>
-      <dt>Chegada</dt><dd>${m.dataChegada ? fmtDayWeek(m.dataChegada) + (m.horaChegada ? ` · ${m.horaChegada}` : '') : (m.horaChegada || '<span class="missing">a preencher</span>')}</dd>
-      <dt>${m.tipo === 'Voo' ? 'Voo' : 'Companhia'}</dt><dd>${fill(m.companhia)}</dd>
-      <dt>Reserva</dt><dd>${fill(m.codigo)}</dd>
+      <dt>${t('Saída')}</dt><dd>${fmtDayWeek(m.data)} · ${fill(m.hora, 'horário a preencher')}</dd>
+      <dt>${t('De')}</dt><dd>${fill(m.origem)}</dd>
+      <dt>${t('Para')}</dt><dd>${fill(m.destino)}</dd>
+      <dt>${t('Chegada')}</dt><dd>${m.dataChegada ? fmtDayWeek(m.dataChegada) + (m.horaChegada ? ` · ${m.horaChegada}` : '') : (m.horaChegada || `<span class="missing">${t('a preencher')}</span>`)}</dd>
+      <dt>${m.tipo === 'Voo' ? esc(d('Voo')) : t('Companhia')}</dt><dd>${fill(m.companhia)}</dd>
+      <dt>${t('Reserva')}</dt><dd>${fill(m.codigo)}</dd>
     </dl>
-    ${m.obs ? `<p class="small muted">${esc(m.obs)}</p>` : ''}
-    ${m.origem ? `<div class="actions"><a class="btn" href="${mapsUrl(m.origem)}" target="_blank" rel="noopener">📍 Local de embarque</a></div>` : ''}
+    ${m.obs ? `<p class="small muted">${esc(d(m.obs))}</p>` : ''}
+    ${m.origem ? `<div class="actions"><a class="btn" href="${mapsUrl(m.origem)}" target="_blank" rel="noopener">${t('📍 Local de embarque')}</a></div>` : ''}
   </article>`;
 }
 
 function activityCard(a) {
-  const when = a.inicio ? `${a.inicio}${a.fim ? '–' + a.fim : ''}` : 'horário livre';
+  const when = a.inicio ? `${a.inicio}${a.fim ? '–' + a.fim : ''}` : t('horário livre');
   return `
   <article class="card">
     <div class="kicker"><span>🕘 ${when}</span>${badge(a.status)}</div>
-    <h3>${esc(a.atividade)}</h3>
-    ${a.endereco ? `<p class="small muted">${esc(a.endereco)}</p>` : ''}
-    ${a.obs ? `<p class="small">${esc(a.obs)}</p>` : ''}
-    ${a.endereco ? `<div class="actions"><a class="btn" href="${mapsUrl(a.endereco + ', ' + (a.cidade || ''))}" target="_blank" rel="noopener">📍 Como chegar</a></div>` : ''}
+    <h3>${esc(d(a.atividade))}</h3>
+    ${a.endereco ? `<p class="small muted">${esc(d(a.endereco))}</p>` : ''}
+    ${a.obs ? `<p class="small">${esc(d(a.obs))}</p>` : ''}
+    ${a.endereco ? `<div class="actions"><a class="btn" href="${mapsUrl(a.endereco + ', ' + (a.cidade || ''))}" target="_blank" rel="noopener">${t('📍 Como chegar')}</a></div>` : ''}
   </article>`;
 }
 
 function dayHero(day, kicker) {
   const stay = day.estadia != null ? T.estadias[day.estadia] : null;
-  const title = cityName(day.titulo.split('→').map((p) => cityName(p.trim())).join(' → '));
   return `
   <section class="hero">
-    <div class="kicker">${kicker || `Dia ${day.n} de ${T.dias.length}`}</div>
-    <h2>${esc(title)}</h2>
-    <div class="sub">${fmtDayWeek(day.data)}${stay ? ` · ${esc(stay.pais)}` : ''}</div>
-    ${stay ? `<div class="meta"><span class="pill">🕐 ${timezoneLabel(day.data, stay.pais)}</span><span class="pill">💶 ${esc(stay.moeda === 'GBP' ? 'Libra (GBP)' : stay.moeda === 'CHF' ? 'Franco suíço (CHF)' : 'Euro (EUR)')}</span></div>` : ''}
+    <div class="kicker">${kicker || t('Dia {n} de {t}', { n: day.n, t: T.dias.length })}</div>
+    <h2>${esc(route(day.titulo))}</h2>
+    <div class="sub">${fmtDayWeek(day.data)}${stay ? ` · ${esc(d(stay.pais))}` : ''}</div>
+    ${stay ? `<div class="meta"><span class="pill">🕐 ${timezoneLabel(day.data, stay.pais)}</span><span class="pill">💶 ${esc(currencyName(stay.moeda))}</span></div>` : ''}
   </section>`;
 }
 
 function dayBody(day) {
   const parts = [];
   if (day.transportes.length) {
-    parts.push(`<div class="section"><h2>Deslocamento</h2><div class="stack">${day.transportes.map((i) => moveCard(T.transportes[i])).join('')}</div></div>`);
+    parts.push(`<div class="section"><h2>${t('Deslocamento')}</h2><div class="stack">${day.transportes.map((i) => moveCard(T.transportes[i])).join('')}</div></div>`);
   }
   if (day.checkout != null && day.checkout !== day.estadia) {
-    parts.push(`<div class="section"><h2>Check-out</h2>${stayCard(T.estadias[day.checkout], { kicker: `🧳 Saída de ${cityName(T.estadias[day.checkout].cidade)}` })}</div>`);
+    const s = T.estadias[day.checkout];
+    parts.push(`<div class="section"><h2>${t('Check-out')}</h2>${stayCard(s, { kicker: t('🧳 Saída de {c}', { c: cityName(s.cidade) }) })}</div>`);
   }
   if (day.estadia != null) {
     const s = T.estadias[day.estadia];
-    const label = day.checkin === day.estadia ? 'Check-in hoje' : 'Onde vocês dormem';
+    const label = day.checkin === day.estadia ? t('Check-in hoje') : t('Onde vocês dormem');
     parts.push(`<div class="section"><h2>${label}</h2>${stayCard(s)}</div>`);
   }
   const acts = day.agenda.map((i) => T.agenda[i]);
-  parts.push(`<div class="section"><h2>Programação</h2>${acts.length
+  parts.push(`<div class="section"><h2>${t('Programação')}</h2>${acts.length
     ? `<div class="stack">${acts.map(activityCard).join('')}</div>`
-    : '<div class="card empty">Nenhuma atividade planejada para este dia.</div>'}</div>`);
+    : `<div class="card empty">${t('Nenhuma atividade planejada para este dia.')}</div>`}</div>`);
   parts.push(`
-    <div class="section"><h2>Minhas notas do dia</h2>
+    <div class="section"><h2>${t('Minhas notas do dia')}</h2>
       <div class="card">
-        <textarea id="daynote" placeholder="Anote o que quiser sobre este dia… (fica só neste celular)">${esc(dayNote(day.data))}</textarea>
+        <textarea id="daynote" placeholder="${esc(t('Anote o que quiser sobre este dia… (fica só neste celular)'))}">${esc(dayNote(day.data))}</textarea>
         <div class="saved" id="saved"></div>
       </div>
     </div>`);
@@ -210,16 +376,16 @@ function bindDayNote(day) {
   return () => {
     const ta = $('#daynote');
     if (!ta) return;
-    let t;
+    let timer;
     ta.addEventListener('input', () => {
-      clearTimeout(t);
-      $('#saved').textContent = 'Salvando…';
-      t = setTimeout(() => {
+      clearTimeout(timer);
+      $('#saved').textContent = t('Salvando…');
+      timer = setTimeout(() => {
         const n = loadNotes();
         const v = ta.value;
         if (v.trim()) n.dias[day.data] = v; else delete n.dias[day.data];
         saveNotes(n);
-        $('#saved').textContent = 'Salvo ✓';
+        $('#saved').textContent = t('Salvo ✓');
       }, 400);
     });
   };
@@ -230,29 +396,27 @@ function buddyCard(msg, kicker = 'O copiloto de quatro patas diz') {
   if (!T.foto) return '';
   return `
   <section class="buddy">
-    <img src="${T.foto}" alt="Desenho de vocês dois com o beagle">
+    <img src="${T.foto}" alt="${esc(t('Desenho de vocês dois com o beagle'))}">
     <div class="bubble">
-      <div class="kicker">🐾 ${esc(kicker)}</div>
+      <div class="kicker">🐾 ${esc(t(kicker))}</div>
       <p>${esc(msg)}</p>
     </div>
   </section>`;
 }
 
 function buddyLineForDay(day) {
-  const last = day.n === T.dias.length;
-  if (last) return 'Último dia… já estou com saudade da viagem. Boa volta pra casa! 🏡';
+  if (day.n === T.dias.length) return t('Último dia… já estou com saudade da viagem. Boa volta pra casa! 🏡');
   if (day.transportes.length) {
     const m = T.transportes[day.transportes[0]];
-    const trecho = m.trecho.split('→').map((p) => cityName(p.trim())).join(' → ');
-    const tipo = (m.tipo || 'viagem').toLowerCase();
-    return `Hoje é dia de ${tipo}: ${trecho}. Passaporte à mão e lanchinho na mochila! 🎒`;
+    const tipo = (d(m.tipo) || 'viagem').toLowerCase();
+    return t('Hoje é dia de {tipo}: {trecho}. Passaporte à mão e lanchinho na mochila! 🎒', { tipo, trecho: route(m.trecho) });
   }
-  const city = cityName(day.titulo);
+  const c = cityName(day.titulo);
   if (day.agenda.length) {
     const first = T.agenda[day.agenda[0]];
-    return `Dia ${day.n} em ${city}! Primeira parada: ${first.atividade}. Sapato confortável, hein? 👟`;
+    return t('Dia {n} em {c}! Primeira parada: {a}. Sapato confortável, hein? 👟', { n: day.n, c, a: d(first.atividade) });
   }
-  return `Dia ${day.n} em ${city}. Dia livre: explorem sem pressa e me contem tudo nas notas! 📝`;
+  return t('Dia {n} em {c}. Dia livre: explorem sem pressa e me contem tudo nas notas! 📝', { n: day.n, c });
 }
 
 /* =========================================================
@@ -262,38 +426,40 @@ function viewHoje() {
   const today = todayISO();
   const { inicio, fim } = T.viagem;
   const cities = T.estadias.map((s) => cityName(s.cidade));
-  const sim = today !== isoOf(new Date()) ? `<p class="notice">Prévia: mostrando o app como se hoje fosse ${fmtDayWeek(today)}. <a href="#/mais">Alterar em Mais</a></p>` : '';
+  const sim = today !== isoOf(new Date())
+    ? `<p class="notice">${t('Prévia: mostrando o app como se hoje fosse {d}.', { d: fmtDayWeek(today) })} <a href="#/mais">${t('Alterar em Mais')}</a></p>` : '';
 
   if (today < inicio) {
     const left = diffDays(today, inicio);
     const pending = T.checklist.filter((c) => c.status !== 'Feito');
+    const dica = T.dicas && T.dicas[today] ? d(T.dicas[today]) : t('Faltam {n} dias e eu já estou contando junto com vocês! 🐶', { n: left });
     return {
       title: 'Europa 2027', tab: 'hoje',
       html: `${sim}
       <section class="hero">
-        <div class="kicker">Faltam</div>
+        <div class="kicker">${t('Faltam')}</div>
         <div class="big">${left}</div>
-        <div class="sub">${left === 1 ? 'dia' : 'dias'} para a viagem</div>
+        <div class="sub">${t(left === 1 ? 'dia para a viagem' : 'dias para a viagem')}</div>
         <div class="route">Curitiba <span class="arrow">→</span> ${cities.map(esc).join(' <span class="arrow">→</span> ')} <span class="arrow">→</span> Curitiba</div>
         <div class="meta">
           <span class="pill">${fmtDayWeek(inicio)} – ${fmtDayWeek(fim)}</span>
-          <span class="pill">${T.dias.length} dias</span>
-          <span class="pill">${cities.length} cidades</span>
+          <span class="pill">${t('{n} dias', { n: T.dias.length })}</span>
+          <span class="pill">${t('{n} cidades', { n: cities.length })}</span>
         </div>
       </section>
-      ${buddyCard((T.dicas && T.dicas[today]) || `Faltam ${left} dias e eu já estou contando junto com vocês! 🐶`, 'Dica do dia do copiloto')}
-      <div class="section"><h2>Primeiro dia</h2>
+      ${buddyCard(dica, 'Dica do dia do copiloto')}
+      <div class="section"><h2>${t('Primeiro dia')}</h2>
         <a class="card" href="#/dia/${inicio}">
-          <div class="kicker"><span>Dia 1 · ${fmtDayWeek(inicio)}</span><span class="chev">›</span></div>
-          <h3>${esc(T.dias[0].titulo)}</h3>
-          <p class="small muted">Ver deslocamento e detalhes</p>
+          <div class="kicker"><span>${t('Dia {n}', { n: 1 })} · ${fmtDayWeek(inicio)}</span><span class="chev">›</span></div>
+          <h3>${esc(route(T.dias[0].titulo))}</h3>
+          <p class="small muted">${t('Ver deslocamento e detalhes')}</p>
         </a>
       </div>
-      ${pending.length ? `<div class="section"><h2>Antes de viajar</h2>
+      ${pending.length ? `<div class="section"><h2>${t('Antes de viajar')}</h2>
         <a class="card" href="#/checklist">
-          <div class="kicker"><span>✅ Checklist</span><span class="chev">›</span></div>
-          <h3>${pending.length} ${pending.length === 1 ? 'tarefa pendente' : 'tarefas pendentes'}</h3>
-          <p class="small muted">Próxima: ${esc(pending[0].tarefa)}${pending[0].limite ? ` · até ${fmtDay(pending[0].limite)}` : ''}</p>
+          <div class="kicker"><span>✅ ${t('Checklist')}</span><span class="chev">›</span></div>
+          <h3>${plural(pending.length, '{n} tarefa pendente', '{n} tarefas pendentes')}</h3>
+          <p class="small muted">${t('Próxima: {t}', { t: esc(d(pending[0].tarefa)) })}${pending[0].limite ? ` · ${t('até {d}', { d: fmtDay(pending[0].limite) })}` : ''}</p>
         </a></div>` : ''}`,
     };
   }
@@ -301,25 +467,25 @@ function viewHoje() {
     return {
       title: 'Europa 2027', tab: 'hoje',
       html: `${sim}
-      <section class="hero"><div class="kicker">Viagem concluída</div><h2>Bem-vindos de volta!</h2>
-      <div class="sub">${fmtDayWeek(inicio)} – ${fmtDayWeek(fim)} · ${cities.length} cidades</div></section>
-      ${buddyCard('Que viagem! Agora é hora de relembrar tudo no diário. Eu quero ouvir cada história! 🐶')}
-      <div class="section"><a class="btn primary block" href="#/notas">Ver o diário da viagem</a></div>`,
+      <section class="hero"><div class="kicker">${t('Viagem concluída')}</div><h2>${t('Bem-vindos de volta!')}</h2>
+      <div class="sub">${fmtDayWeek(inicio)} – ${fmtDayWeek(fim)} · ${t('{n} cidades', { n: cities.length })}</div></section>
+      ${buddyCard(t('Que viagem! Agora é hora de relembrar tudo no diário. Eu quero ouvir cada história! 🐶'))}
+      <div class="section"><a class="btn primary block" href="#/notas">${t('Ver o diário da viagem')}</a></div>`,
     };
   }
-  const day = T.dias.find((d) => d.data === today);
-  return { title: 'Hoje', tab: 'hoje', html: sim + dayHero(day) + buddyCard(buddyLineForDay(day)) + dayBody(day), after: bindDayNote(day) };
+  const day = T.dias.find((x) => x.data === today);
+  return { title: t('Hoje'), tab: 'hoje', html: sim + dayHero(day) + buddyCard(buddyLineForDay(day)) + dayBody(day), after: bindDayNote(day) };
 }
 
 function viewRoteiro() {
   const today = todayISO();
   const notes = loadNotes().dias;
   const groups = [];
-  T.dias.forEach((d) => {
-    const key = d.estadia != null ? 's' + d.estadia : 't' + d.n;
+  T.dias.forEach((x) => {
+    const key = x.estadia != null ? 's' + x.estadia : 't' + x.n;
     let g = groups[groups.length - 1];
     if (!g || g.key !== key) { g = { key, days: [] }; groups.push(g); }
-    g.days.push(d);
+    g.days.push(x);
   });
   const html = groups.map((g) => {
     const first = g.days[0];
@@ -327,40 +493,40 @@ function viewRoteiro() {
     if (first.estadia != null) {
       const s = T.estadias[first.estadia];
       head = `<div class="group-head"><h3>${esc(cityName(s.cidade))}</h3>
-        <div class="muted">${esc(s.pais)} · ${fmtDay(s.chegada)} – ${fmtDay(s.saida)} · ${s.noites} ${s.noites === 1 ? 'noite' : 'noites'}</div></div>`;
+        <div class="muted">${esc(d(s.pais))} · ${fmtDay(s.chegada)} – ${fmtDay(s.saida)} · ${plural(s.noites, '{n} noite', '{n} noites')}</div></div>`;
     } else {
-      head = `<div class="group-head"><h3>Em trânsito</h3></div>`;
+      head = `<div class="group-head"><h3>${t('Em trânsito')}</h3></div>`;
     }
-    const rows = g.days.map((d) => {
-      const dt = toDate(d.data);
+    const rows = g.days.map((x) => {
+      const dt = toDate(x.data);
       const icons = [
-        ...d.transportes.map((i) => ({ Voo: '✈️', Trem: '🚆' }[T.transportes[i].tipo] || '🧭')),
-        d.agenda.length ? '🎟️' : '',
-        (notes[d.data] || '').trim() ? '📝' : '',
+        ...x.transportes.map((i) => ({ Voo: '✈️', Trem: '🚆' }[T.transportes[i].tipo] || '🧭')),
+        x.agenda.length ? '🎟️' : '',
+        (notes[x.data] || '').trim() ? '📝' : '',
       ].join('');
-      const sub = d.transportes.length
-        ? d.transportes.map((i) => T.transportes[i].trecho.split('→').map((p) => cityName(p.trim())).join(' → ')).join(' · ')
-        : (d.agenda.length ? `${d.agenda.length} atividade(s)` : 'Dia livre');
-      return `<a class="row${d.data === today ? ' today' : ''}" href="#/dia/${d.data}">
-        <div class="date"><b>${dt.getDate()}</b><span>${SEMANA[dt.getDay()]}</span></div>
-        <div class="body"><div class="t">Dia ${d.n}${d.data === today ? ' · hoje' : ''}</div><div class="s">${esc(sub)}</div></div>
+      const sub = x.transportes.length
+        ? x.transportes.map((i) => route(T.transportes[i].trecho)).join(' · ')
+        : (x.agenda.length ? plural(x.agenda.length, '{n} atividade', '{n} atividades') : t('Dia livre'));
+      return `<a class="row${x.data === today ? ' today' : ''}" href="#/dia/${x.data}">
+        <div class="date"><b>${dt.getDate()}</b><span>${weekday(x.data)}</span></div>
+        <div class="body"><div class="t">${t('Dia {n}', { n: x.n })}${x.data === today ? t(' · hoje') : ''}</div><div class="s">${esc(sub)}</div></div>
         <div class="icons">${icons}</div><div class="chev">›</div></a>`;
     }).join('');
     return `<div class="group">${head}${rows}</div>`;
   }).join('');
-  return { title: 'Roteiro', tab: 'roteiro', html: `<div class="stack">${html}</div>` };
+  return { title: t('Roteiro'), tab: 'roteiro', html: `<div class="stack">${html}</div>` };
 }
 
 function viewDia(iso) {
-  const idx = T.dias.findIndex((d) => d.data === iso);
+  const idx = T.dias.findIndex((x) => x.data === iso);
   if (idx < 0) return viewRoteiro();
   const day = T.dias[idx];
   const prev = T.dias[idx - 1], next = T.dias[idx + 1];
   const nav = `<div class="daynav">
-    <a class="btn" href="#/dia/${prev ? prev.data : ''}" aria-disabled="${!prev}">‹ Dia ${prev ? prev.n : ''}</a>
-    <a class="btn" href="#/dia/${next ? next.data : ''}" aria-disabled="${!next}">Dia ${next ? next.n : ''} ›</a></div>`;
+    <a class="btn" href="#/dia/${prev ? prev.data : ''}" aria-disabled="${!prev}">‹ ${prev ? t('Dia {n}', { n: prev.n }) : ''}</a>
+    <a class="btn" href="#/dia/${next ? next.data : ''}" aria-disabled="${!next}">${next ? t('Dia {n}', { n: next.n }) : ''} ›</a></div>`;
   return {
-    title: `Dia ${day.n} · ${fmtDayWeek(day.data)}`, tab: 'roteiro', back: '#/roteiro',
+    title: `${t('Dia {n}', { n: day.n })} · ${fmtDayWeek(day.data)}`, tab: 'roteiro', back: '#/roteiro',
     html: dayHero(day) + nav + dayBody(day), after: bindDayNote(day),
   };
 }
@@ -371,13 +537,13 @@ function viewReservas(kind) {
   const fields = isMoves ? ['hora', 'origem', 'destino', 'companhia', 'codigo'] : ['hotel', 'endereco', 'codigo'];
   const gaps = items.reduce((n, it) => n + fields.filter((f) => !it[f]).length, 0);
   return {
-    title: 'Reservas', tab: 'reservas',
+    title: t('Reservas'), tab: 'reservas',
     html: `
     <nav class="seg">
-      <a href="#/reservas" class="${isMoves ? '' : 'active'}">🏨 Hospedagens</a>
-      <a href="#/reservas/transportes" class="${isMoves ? 'active' : ''}">🚆 Transportes</a>
+      <a href="#/reservas" class="${isMoves ? '' : 'active'}">${t('🏨 Hospedagens')}</a>
+      <a href="#/reservas/transportes" class="${isMoves ? 'active' : ''}">${t('🚆 Transportes')}</a>
     </nav>
-    ${gaps ? `<p class="notice" style="margin-top:12px">${gaps} ${gaps === 1 ? 'informação ainda falta' : 'informações ainda faltam'} na planilha (nomes, endereços, horários ou códigos).</p>` : ''}
+    ${gaps ? `<p class="notice" style="margin-top:12px">${plural(gaps, '{n} informação ainda falta na planilha (nomes, endereços, horários ou códigos).', '{n} informações ainda faltam na planilha (nomes, endereços, horários ou códigos).')}</p>` : ''}
     <div class="stack" style="margin-top:12px">
       ${isMoves ? T.transportes.map(moveCard).join('') : T.estadias.map((s) => stayCard(s)).join('')}
     </div>`,
@@ -387,40 +553,40 @@ function viewReservas(kind) {
 function viewNotas() {
   const n = loadNotes();
   const gerais = [...n.gerais].sort((a, b) => b.atualizada.localeCompare(a.atualizada));
-  const diario = T.dias.filter((d) => (n.dias[d.data] || '').trim());
+  const diario = T.dias.filter((x) => (n.dias[x.data] || '').trim());
   return {
-    title: 'Notas', tab: 'notas',
+    title: t('Notas'), tab: 'notas',
     html: `
     <div class="actions" style="margin-top:0">
-      <a class="btn primary" href="#/nota/nova">＋ Nova nota</a>
-      <button class="btn" type="button" id="export">⇪ Exportar tudo</button>
+      <a class="btn primary" href="#/nota/nova">${t('＋ Nova nota')}</a>
+      <button class="btn" type="button" id="export">${t('⇪ Exportar tudo')}</button>
     </div>
-    <p class="small muted">As notas ficam guardadas só neste celular. Use “Exportar tudo” de vez em quando para ter uma cópia.</p>
-    <div class="section"><h2>Notas gerais</h2>
+    <p class="small muted">${t('As notas ficam guardadas só neste celular. Use “Exportar tudo” de vez em quando para ter uma cópia.')}</p>
+    <div class="section"><h2>${t('Notas gerais')}</h2>
       ${gerais.length ? `<div class="stack">${gerais.map((g) => `
         <article class="card">
-          <div class="kicker"><span>${new Date(g.atualizada).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>
+          <div class="kicker"><span>${new Date(g.atualizada).toLocaleString(locale(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>
           <div class="note-text">${esc(g.texto)}</div>
           <div class="actions">
-            <a class="btn" href="#/nota/${g.id}">Editar</a>
-            <button class="btn" type="button" data-share="${g.id}">Compartilhar</button>
+            <a class="btn" href="#/nota/${g.id}">${t('Editar')}</a>
+            <button class="btn" type="button" data-share="${g.id}">${t('Compartilhar')}</button>
           </div>
-        </article>`).join('')}</div>` : '<div class="card empty">Nenhuma nota ainda.</div>'}
+        </article>`).join('')}</div>` : `<div class="card empty">${t('Nenhuma nota ainda.')}</div>`}
     </div>
-    <div class="section"><h2>Diário (notas por dia)</h2>
-      ${diario.length ? `<div class="group">${diario.map((d) => `
-        <a class="row" href="#/dia/${d.data}">
-          <div class="date"><b>${toDate(d.data).getDate()}</b><span>${SEMANA[toDate(d.data).getDay()]}</span></div>
-          <div class="body"><div class="t">Dia ${d.n} · ${esc(cityName(d.titulo))}</div>
-          <div class="s">${esc(n.dias[d.data].trim().slice(0, 90))}${n.dias[d.data].trim().length > 90 ? '…' : ''}</div></div>
+    <div class="section"><h2>${t('Diário (notas por dia)')}</h2>
+      ${diario.length ? `<div class="group">${diario.map((x) => `
+        <a class="row" href="#/dia/${x.data}">
+          <div class="date"><b>${toDate(x.data).getDate()}</b><span>${weekday(x.data)}</span></div>
+          <div class="body"><div class="t">${t('Dia {n}', { n: x.n })} · ${esc(route(x.titulo))}</div>
+          <div class="s">${esc(n.dias[x.data].trim().slice(0, 90))}${n.dias[x.data].trim().length > 90 ? '…' : ''}</div></div>
           <div class="chev">›</div></a>`).join('')}</div>`
-        : '<div class="card empty">Abra um dia no Roteiro para escrever a nota daquele dia.</div>'}
+        : `<div class="card empty">${t('Abra um dia no Roteiro para escrever a nota daquele dia.')}</div>`}
     </div>`,
     after: () => {
-      $('#export').addEventListener('click', () => shareText('Notas — Europa 2027', exportText()));
+      $('#export').addEventListener('click', () => shareText(t('Notas — Europa 2027'), exportText()));
       document.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => {
         const g = loadNotes().gerais.find((x) => x.id === b.dataset.share);
-        if (g) shareText('Nota — Europa 2027', g.texto);
+        if (g) shareText(t('Nota — Europa 2027'), g.texto);
       }));
     },
   };
@@ -431,13 +597,13 @@ function viewNota(id) {
   const note = isNew ? null : loadNotes().gerais.find((g) => g.id === id);
   if (!isNew && !note) return viewNotas();
   return {
-    title: isNew ? 'Nova nota' : 'Editar nota', tab: 'notas', back: '#/notas',
+    title: isNew ? t('Nova nota') : t('Editar nota'), tab: 'notas', back: '#/notas',
     html: `
     <div class="card">
-      <textarea id="notetext" style="min-height:220px" placeholder="Escreva sua nota…">${esc(note ? note.texto : '')}</textarea>
+      <textarea id="notetext" style="min-height:220px" placeholder="${esc(t('Escreva sua nota…'))}">${esc(note ? note.texto : '')}</textarea>
       <div class="actions">
-        <button class="btn primary" type="button" id="save">Salvar</button>
-        ${isNew ? '' : '<button class="btn danger" type="button" id="del">Apagar</button>'}
+        <button class="btn primary" type="button" id="save">${t('Salvar')}</button>
+        ${isNew ? '' : `<button class="btn danger" type="button" id="del">${t('Apagar')}</button>`}
       </div>
     </div>`,
     after: () => {
@@ -454,16 +620,16 @@ function viewNota(id) {
           if (text) { g.texto = text; g.atualizada = now; } else n.gerais = n.gerais.filter((x) => x.id !== id);
         }
         saveNotes(n);
-        toast('Nota salva');
+        toast(t('Nota salva'));
         location.hash = '#/notas';
       });
       const del = $('#del');
       if (del) del.addEventListener('click', () => {
-        if (!confirm('Apagar esta nota? Não dá para desfazer.')) return;
+        if (!confirm(t('Apagar esta nota? Não dá para desfazer.'))) return;
         const n = loadNotes();
         n.gerais = n.gerais.filter((x) => x.id !== id);
         saveNotes(n);
-        toast('Nota apagada');
+        toast(t('Nota apagada'));
         location.hash = '#/notas';
       });
     },
@@ -471,36 +637,37 @@ function viewNota(id) {
 }
 
 function viewMais() {
-  const today = todayISO();
   const real = isoOf(new Date());
-  const options = [`<option value="">Data real (${fmtDay(real)})</option>`,
-    `<option value="${T.dias[0].data.slice(0, 8)}01">Antes da viagem</option>`,
-    ...T.dias.map((d) => `<option value="${d.data}">Dia ${d.n} · ${fmtDayWeek(d.data)} · ${esc(cityName(d.titulo))}</option>`)];
-  const link = (href, icon, t, s) => `<a class="row" href="${href}"><div class="date" style="font-size:22px">${icon}</div>
-    <div class="body"><div class="t">${t}</div><div class="s">${s}</div></div><div class="chev">›</div></a>`;
+  const options = [`<option value="">${t('Data real ({d})', { d: fmtDay(real) })}</option>`,
+    `<option value="${T.dias[0].data.slice(0, 8)}01">${t('Antes da viagem')}</option>`,
+    ...T.dias.map((x) => `<option value="${x.data}">${t('Dia {n}', { n: x.n })} · ${fmtDayWeek(x.data)} · ${esc(route(x.titulo))}</option>`)];
+  const link = (href, icon, title, sub) => `<a class="row" href="${href}"><div class="date" style="font-size:22px">${icon}</div>
+    <div class="body"><div class="t">${t(title)}</div><div class="s">${t(sub)}</div></div><div class="chev">›</div></a>`;
   return {
-    title: 'Mais', tab: 'mais',
+    title: t('Mais'), tab: 'mais',
     html: `
     ${T.foto ? `<section class="team">
-      <img src="${T.foto}" alt="Desenho de vocês dois com o beagle">
-      <div><div class="team-title">Equipe Europa 27</div>
-      <div class="muted small">2 viajantes + 1 copiloto de quatro patas</div></div>
+      <img src="${T.foto}" alt="${esc(t('Desenho de vocês dois com o beagle'))}">
+      <div><div class="team-title">${t('Equipe Europa 27')}</div>
+      <div class="muted small">${t('2 viajantes + 1 copiloto de quatro patas')}</div></div>
     </section>` : ''}
-    <div class="group">
+    <div class="section" style="margin-top:0"><h2>Idioma · Language</h2>${langSwitch()}</div>
+    <div class="group" style="margin-top:20px">
       ${link('#/orcamento', '💰', 'Orçamento', 'Planejado por categoria e por cidade, câmbio')}
       ${link('#/checklist', '✅', 'Checklist', 'Tarefas antes da viagem')}
       ${link('#/uteis', '🆘', 'Informações úteis', 'Emergência, fuso horário, tomadas')}
       ${link('#/documentos', '📄', 'Documentos', 'Passagens, ingressos e seguro')}
     </div>
-    <div class="section"><h2>Prévia</h2>
+    <div class="section"><h2>${t('Prévia')}</h2>
       <div class="card">
-        <div class="small">Ver a tela “Hoje” como se fosse um dia da viagem:</div>
+        <div class="small">${t('Ver a tela “Hoje” como se fosse um dia da viagem:')}</div>
         <select id="sim">${options.join('')}</select>
       </div>
     </div>
-    <p class="small muted" style="margin-top:20px;text-align:center">Dados da planilha “${esc(T.planilha)}”<br>atualizados em ${esc(T.geradoEm)}</p>
-    <div style="text-align:center"><button class="btn" type="button" id="forget">🔒 Esquecer senha neste celular</button></div>`,
+    <p class="small muted" style="margin-top:20px;text-align:center">${t('Dados da planilha “{p}”', { p: esc(T.planilha) })}<br>${t('atualizados em {d}', { d: esc(T.geradoEm) })}</p>
+    <div style="text-align:center"><button class="btn" type="button" id="forget">${t('🔒 Esquecer senha neste celular')}</button></div>`,
     after: () => {
+      bindLangSwitch(render);
       $('#forget').addEventListener('click', forgetKey);
       const sel = $('#sim');
       sel.value = sessionStorage.getItem(SIM_KEY) || '';
@@ -509,7 +676,6 @@ function viewMais() {
         if (sel.value) sessionStorage.setItem(SIM_KEY, sel.value); else sessionStorage.removeItem(SIM_KEY);
         location.hash = '#/hoje';
       });
-      void today;
     },
   };
 }
@@ -521,37 +687,37 @@ function viewOrcamento() {
   const maxCat = Math.max(...o.categorias.map((c) => c.planejado || 0));
   const p = T.viagem.viajantes;
   return {
-    title: 'Orçamento', tab: 'mais', back: '#/mais',
+    title: t('Orçamento'), tab: 'mais', back: '#/mais',
     html: `
     <div class="card">
-      <div class="kicker"><span>Total planejado</span></div>
+      <div class="kicker"><span>${t('Total planejado')}</span></div>
       <h3 style="font-size:28px">${brl(o.total)}</h3>
       <div class="bar ${o.total > meta ? 'over' : ''}"><i style="width:${Math.min(pct, 100)}%"></i></div>
-      <div class="kv small" style="margin-top:8px"><span class="muted">Meta ${brl(meta)}</span>
-        <span class="v" style="color:${o.total > meta ? 'var(--terra)' : 'var(--ok)'}">${o.total > meta ? `${brl(o.total - meta)} acima` : `${brl(meta - o.total)} abaixo`}</span></div>
+      <div class="kv small" style="margin-top:8px"><span class="muted">${t('Meta {v}', { v: brl(meta) })}</span>
+        <span class="v" style="color:${o.total > meta ? 'var(--terra)' : 'var(--ok)'}">${o.total > meta ? t('{v} acima', { v: brl(o.total - meta) }) : t('{v} abaixo', { v: brl(meta - o.total) })}</span></div>
       <dl class="facts">
-        <dt>Por pessoa</dt><dd>${brl(o.total / p)}</dd>
-        <dt>Por dia de viagem</dt><dd>${brl(o.total / T.dias.length)}</dd>
+        <dt>${t('Por pessoa')}</dt><dd>${brl(o.total / p)}</dd>
+        <dt>${t('Por dia de viagem')}</dt><dd>${brl(o.total / T.dias.length)}</dd>
       </dl>
     </div>
-    <div class="section"><h2>Por categoria</h2><div class="card">
-      ${o.categorias.map((c) => `<div class="kv"><span>${esc(c.categoria)}</span><span class="v">${brl(c.planejado)}</span></div>
+    <div class="section"><h2>${t('Por categoria')}</h2><div class="card">
+      ${o.categorias.map((c) => `<div class="kv"><span>${esc(d(c.categoria))}</span><span class="v">${brl(c.planejado)}</span></div>
         <div class="bar"><i style="width:${maxCat ? (c.planejado / maxCat) * 100 : 0}%"></i></div>`).join('')}
     </div></div>
-    <div class="section"><h2>Por cidade</h2><div class="card">
-      <table class="tbl"><thead><tr><th>Cidade</th><th class="r">Comida/dia*</th><th class="r">Total</th></tr></thead><tbody>
+    <div class="section"><h2>${t('Por cidade')}</h2><div class="card">
+      <table class="tbl"><thead><tr><th>${t('Cidade')}</th><th class="r">${t('Comida/dia*')}</th><th class="r">${t('Total')}</th></tr></thead><tbody>
       ${o.porCidade.map((c) => `<tr><td>${esc(cityName(c.cidade))} <span class="muted small">· ${c.noites}n</span></td><td class="r">${brl(c.alimentacaoDia)}</td><td class="r">${brl(c.total)}</td></tr>`).join('')}
       </tbody></table>
-      <p class="small muted">* alimentação por pessoa por dia. Os totais por cidade não incluem passagens nem os extras abaixo.</p>
+      <p class="small muted">${t('* alimentação por pessoa por dia. Os totais por cidade não incluem passagens nem os extras abaixo.')}</p>
     </div></div>
-    <div class="section"><h2>Extras da viagem</h2><div class="card">
-      ${o.extras.map((e) => `<div class="kv"><span>${esc(e.item)}</span><span class="v">${brl(e.valor)}</span></div>`).join('')}
+    <div class="section"><h2>${t('Extras da viagem')}</h2><div class="card">
+      ${o.extras.map((e) => `<div class="kv"><span>${esc(d(e.item))}</span><span class="v">${brl(e.valor)}</span></div>`).join('')}
     </div></div>
-    <div class="section"><h2>Câmbio usado no planejamento</h2><div class="card">
-      <table class="tbl"><thead><tr><th>Moeda</th><th class="r">Cotação</th><th class="r">Com IOF/spread</th></tr></thead><tbody>
-      ${T.cambio.filter((c) => c.moeda !== 'BRL').map((c) => `<tr><td>${esc(c.moeda)}</td><td class="r">R$ ${c.cotacao.toFixed(2).replace('.', ',')}</td><td class="r">R$ ${c.efetiva.toFixed(2).replace('.', ',')}</td></tr>`).join('')}
+    <div class="section"><h2>${t('Câmbio usado no planejamento')}</h2><div class="card">
+      <table class="tbl"><thead><tr><th>${t('Moeda')}</th><th class="r">${t('Cotação')}</th><th class="r">${t('Com IOF/spread')}</th></tr></thead><tbody>
+      ${T.cambio.filter((c) => c.moeda !== 'BRL').map((c) => `<tr><td>${esc(c.moeda)}</td><td class="r">${rate(c.cotacao)}</td><td class="r">${rate(c.efetiva)}</td></tr>`).join('')}
       </tbody></table>
-      <p class="small muted">Cotações de referência da planilha, não são em tempo real.</p>
+      <p class="small muted">${t('Cotações de referência da planilha, não são em tempo real.')}</p>
     </div></div>`,
   };
 }
@@ -559,61 +725,62 @@ function viewOrcamento() {
 function viewChecklist() {
   const pending = T.checklist.filter((c) => c.status !== 'Feito');
   const done = T.checklist.filter((c) => c.status === 'Feito');
-  const item = (c) => `<article class="card"><div class="kicker"><span>${esc(c.categoria || '')}${c.limite ? ` · até ${fmtDay(c.limite)}` : ''}</span>${badge(c.status)}</div>
-    <h3 style="font-size:16px">${esc(c.tarefa)}</h3>${c.obs ? `<p class="small muted">${esc(c.obs)}</p>` : ''}</article>`;
+  const item = (c) => `<article class="card"><div class="kicker"><span>${esc(d(c.categoria) || '')}${c.limite ? ` · ${t('até {d}', { d: fmtDay(c.limite) })}` : ''}</span>${badge(c.status)}</div>
+    <h3 style="font-size:16px">${esc(d(c.tarefa))}</h3>${c.obs ? `<p class="small muted">${esc(d(c.obs))}</p>` : ''}</article>`;
   return {
-    title: 'Checklist', tab: 'mais', back: '#/mais',
+    title: t('Checklist'), tab: 'mais', back: '#/mais',
     html: `
-    <div class="section" style="margin-top:0"><h2>Pendentes (${pending.length})</h2>
-      ${pending.length ? `<div class="stack">${pending.map(item).join('')}</div>` : '<div class="card empty">Tudo feito! 🎉</div>'}</div>
-    <div class="section"><h2>Feitas (${done.length})</h2><div class="stack">${done.map(item).join('')}</div></div>`,
+    <div class="section" style="margin-top:0"><h2>${t('Pendentes ({n})', { n: pending.length })}</h2>
+      ${pending.length ? `<div class="stack">${pending.map(item).join('')}</div>` : `<div class="card empty">${t('Tudo feito! 🎉')}</div>`}</div>
+    <div class="section"><h2>${t('Feitas ({n})', { n: done.length })}</h2><div class="stack">${done.map(item).join('')}</div></div>`,
   };
 }
 
 function viewUteis() {
-  const tel = (n, label) => `<div class="kv"><span>${label}</span><a class="v" href="tel:${n}">${n}</a></div>`;
+  const tel = (n, label) => `<div class="kv"><span>${t(label)}</span><a class="v" href="tel:${n}">${n}</a></div>`;
+  const kv = (k, v) => `<div class="kv"><span>${t(k)}</span><span class="v">${t(v)}</span></div>`;
   return {
-    title: 'Informações úteis', tab: 'mais', back: '#/mais',
+    title: t('Informações úteis'), tab: 'mais', back: '#/mais',
     html: `
-    <div class="section" style="margin-top:0"><h2>Emergência</h2><div class="card">
+    <div class="section" style="margin-top:0"><h2>${t('Emergência')}</h2><div class="card">
       ${tel('112', 'Emergência geral (Europa toda, inclusive Reino Unido)')}
       ${tel('999', 'Reino Unido — emergência')}
       ${tel('17', 'França — polícia')}
       ${tel('15', 'França — ambulância (SAMU)')}
       ${tel('117', 'Suíça — polícia')}
       ${tel('144', 'Suíça — ambulância')}
-      <p class="small muted">Na dúvida, ligue 112: funciona em todos os países do roteiro, mesmo de celular estrangeiro.</p>
+      <p class="small muted">${t('Na dúvida, ligue 112: funciona em todos os países do roteiro, mesmo de celular estrangeiro.')}</p>
     </div></div>
-    <div class="section"><h2>Fuso horário (em relação a Curitiba)</h2><div class="card">
-      <div class="kv"><span>Londres · 18–23 mar</span><span class="v">+3h</span></div>
-      <div class="kv"><span>Amsterdã, Paris, Suíça · até 27 mar</span><span class="v">+4h</span></div>
-      <div class="kv"><span>A partir de 28 mar (horário de verão europeu)</span><span class="v">+5h</span></div>
-      <p class="small muted">Na madrugada de 28/03 os relógios na Europa adiantam 1 hora — vocês estarão em Amsterdã. O celular ajusta sozinho.</p>
+    <div class="section"><h2>${t('Fuso horário (em relação a Curitiba)')}</h2><div class="card">
+      ${kv('Londres · 18–23 mar', '+3h')}
+      ${kv('Amsterdã, Paris, Suíça · até 27 mar', '+4h')}
+      ${kv('A partir de 28 mar (horário de verão europeu)', '+5h')}
+      <p class="small muted">${t('Na madrugada de 28/03 os relógios na Europa adiantam 1 hora — vocês estarão em Paris. O celular ajusta sozinho.')}</p>
     </div></div>
-    <div class="section"><h2>Tomadas</h2><div class="card">
-      <div class="kv"><span>Reino Unido</span><span class="v">tipo G (3 pinos retangulares)</span></div>
-      <div class="kv"><span>Holanda e França</span><span class="v">tipos C, E, F</span></div>
-      <div class="kv"><span>Suíça</span><span class="v">tipo J</span></div>
-      <p class="small muted">A tomada suíça (J) aceita plugue tipo C (2 pinos finos), mas não os plugues grossos E/F. Leve adaptador.</p>
+    <div class="section"><h2>${t('Tomadas')}</h2><div class="card">
+      ${kv('Reino Unido', 'tipo G (3 pinos retangulares)')}
+      ${kv('Holanda e França', 'tipos C, E, F')}
+      ${kv('Suíça', 'tipo J')}
+      <p class="small muted">${t('A tomada suíça (J) aceita plugue tipo C (2 pinos finos), mas não os plugues grossos E/F. Leve adaptador.')}</p>
     </div></div>
-    <div class="section"><h2>Moedas</h2><div class="card">
-      <div class="kv"><span>Reino Unido</span><span class="v">Libra (GBP)</span></div>
-      <div class="kv"><span>Holanda e França</span><span class="v">Euro (EUR)</span></div>
-      <div class="kv"><span>Suíça</span><span class="v">Franco suíço (CHF)</span></div>
+    <div class="section"><h2>${t('Moedas')}</h2><div class="card">
+      ${kv('Reino Unido', 'Libra (GBP)')}
+      ${kv('Holanda e França', 'Euro (EUR)')}
+      ${kv('Suíça', 'Franco suíço (CHF)')}
     </div></div>
-    <div class="section"><h2>Seguro viagem e contatos</h2><div class="card">
-      <p class="muted" style="margin:0">A preencher: seguradora, nº da apólice e telefone de assistência 24h; consulados do Brasil nas cidades do roteiro.</p>
+    <div class="section"><h2>${t('Seguro viagem e contatos')}</h2><div class="card">
+      <p class="muted" style="margin:0">${t('A preencher: seguradora, nº da apólice e telefone de assistência 24h; consulados do Brasil nas cidades do roteiro.')}</p>
     </div></div>`,
   };
 }
 
 function viewDocumentos() {
   return {
-    title: 'Documentos', tab: 'mais', back: '#/mais',
+    title: t('Documentos'), tab: 'mais', back: '#/mais',
     html: `<div class="card empty">
       <div style="font-size:34px">📄</div>
-      <p><b>Ainda não há documentos.</b></p>
-      <p class="small">Perto da viagem, os PDFs e QR codes de passagens, ingressos e seguro entram aqui e ficam disponíveis sem internet.</p>
+      <p><b>${t('Ainda não há documentos.')}</b></p>
+      <p class="small">${t('Perto da viagem, os PDFs e QR codes de passagens, ingressos e seguro entram aqui e ficam disponíveis sem internet.')}</p>
     </div>`,
   };
 }
@@ -630,8 +797,10 @@ const ROUTES = {
 function render() {
   const [name, arg] = location.hash.replace(/^#\/?/, '').split('/');
   const view = (ROUTES[name] || viewHoje)(arg);
-  $('#title').textContent = view.title;
-  document.title = view.title === 'Europa 2027' ? 'Europa 2027' : `${view.title} — Europa 2027`;
+  const appName = LANG === 'en' ? 'Europe 2027' : 'Europa 2027';
+  const title = view.title === 'Europa 2027' ? appName : view.title;
+  $('#title').textContent = title;
+  document.title = title === appName ? appName : `${title} — ${appName}`;
   const back = $('#back');
   back.hidden = !view.back;
   back.onclick = () => { location.hash = view.back; };
@@ -665,48 +834,53 @@ async function tryStoredKey(enc) {
 
 function askPassword(enc) {
   document.body.classList.add('locked');
-  $('#title').textContent = 'Europa 2027';
   $('#back').hidden = true;
-  $('#view').innerHTML = `
-    <section class="hero" style="margin-top:8px">
-      <div class="kicker">Acesso protegido</div>
-      <h2>Europa 2027</h2>
-      <div class="sub">Digite a senha da viagem. Ela é pedida só uma vez neste celular.</div>
-    </section>
-    <form id="unlock" class="card" style="margin-top:16px" autocomplete="off">
-      <input id="pass" type="password" placeholder="Senha" autocomplete="current-password"
-        style="width:100%;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)">
-      <button class="btn primary block" style="margin-top:12px" type="submit">Entrar</button>
-      <div class="saved" id="msg"></div>
-    </form>`;
-  $('#pass').focus();
   return new Promise((resolve) => {
-    $('#unlock').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      $('#msg').textContent = 'Verificando…';
-      try {
-        const base = await crypto.subtle.importKey('raw', new TextEncoder().encode($('#pass').value), 'PBKDF2', false, ['deriveKey']);
-        const key = await crypto.subtle.deriveKey(
-          { name: 'PBKDF2', salt: unb64(enc.salt), iterations: enc.iter, hash: 'SHA-256' },
-          base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
-        const data = await decryptWith(key, enc);
-        localStorage.setItem(KEY_KEY, JSON.stringify({ salt: enc.salt, key: b64(await crypto.subtle.exportKey('raw', key)) }));
-        resolve(data);
-      } catch (_) {
-        $('#msg').textContent = 'Senha incorreta.';
-      }
-    });
+    const draw = () => {
+      $('#title').textContent = LANG === 'en' ? 'Europe 2027' : 'Europa 2027';
+      $('#view').innerHTML = `
+        ${langSwitch()}
+        <section class="hero" style="margin-top:12px">
+          <div class="kicker">${t('Acesso protegido')}</div>
+          <h2>${LANG === 'en' ? 'Europe 2027' : 'Europa 2027'}</h2>
+          <div class="sub">${t('Digite a senha da viagem. Ela é pedida só uma vez neste celular.')}</div>
+        </section>
+        <form id="unlock" class="card" style="margin-top:16px" autocomplete="off">
+          <input id="pass" type="password" placeholder="${esc(t('Senha'))}" autocomplete="current-password"
+            style="width:100%;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)">
+          <button class="btn primary block" style="margin-top:12px" type="submit">${t('Entrar')}</button>
+          <div class="saved" id="msg"></div>
+        </form>`;
+      bindLangSwitch(draw);
+      $('#pass').focus();
+      $('#unlock').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        $('#msg').textContent = t('Verificando…');
+        try {
+          const base = await crypto.subtle.importKey('raw', new TextEncoder().encode($('#pass').value), 'PBKDF2', false, ['deriveKey']);
+          const key = await crypto.subtle.deriveKey(
+            { name: 'PBKDF2', salt: unb64(enc.salt), iterations: enc.iter, hash: 'SHA-256' },
+            base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+          const data = await decryptWith(key, enc);
+          localStorage.setItem(KEY_KEY, JSON.stringify({ salt: enc.salt, key: b64(await crypto.subtle.exportKey('raw', key)) }));
+          resolve(data);
+        } catch (_) {
+          $('#msg').textContent = t('Senha incorreta.');
+        }
+      });
+    };
+    draw();
   });
 }
 
 async function unlock() {
   const enc = window.TRIP_ENC;
-  if (!enc) throw new Error('Dados da viagem não encontrados.');
+  if (!enc) throw new Error(t('Dados da viagem não encontrados.'));
   return (await tryStoredKey(enc)) || askPassword(enc);
 }
 
 function forgetKey() {
-  if (!confirm('Esquecer a senha neste celular? Vai ser preciso digitá-la de novo (com internet ou não). As notas não são apagadas.')) return;
+  if (!confirm(t('Esquecer a senha neste celular? Vai ser preciso digitá-la de novo (com internet ou não). As notas não são apagadas.'))) return;
   localStorage.removeItem(KEY_KEY);
   location.hash = '#/hoje';
   location.reload();
@@ -724,6 +898,7 @@ function refreshIfDayChanged() {
   if (DATE_VIEWS.includes(name)) render();
 }
 
+applyChrome();
 unlock().then((data) => {
   T = data;
   document.body.classList.remove('locked');
