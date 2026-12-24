@@ -1,10 +1,12 @@
 /* Service worker: guarda o app no celular para funcionar sem internet.
    Estratégia: tenta a rede (até 2,5 s) para pegar atualizações; sem rede, usa a cópia guardada.
    Respostas suspeitas (redirecionamentos, páginas de login de wi-fi) não substituem a cópia boa. */
-const CACHE = 'europa27-v5';
+const CACHE = 'europa27-v6';
+const DOCS_CACHE = 'europa27-docs'; // PDFs criptografados: o próprio app guarda e apaga
 const FILES = [
   './', './index.html', './styles.css', './app.js', './data.enc.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
+  './vendor/pdfjs/pdf.min.js', './vendor/pdfjs/pdf.worker.min.js',
 ];
 const TIMEOUT_MS = 2500;
 
@@ -17,7 +19,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== DOCS_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -37,6 +39,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.includes('/docs/')) return; // PDFs: o app busca e guarda no cache próprio
 
   const cacheKey = req.mode === 'navigate' ? './index.html' : req;
   e.respondWith((async () => {

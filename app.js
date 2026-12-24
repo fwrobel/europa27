@@ -5,6 +5,8 @@ const NOTES_KEY = 'europa27-notas-v1';
 const SIM_KEY = 'europa27-simular-dia';
 const KEY_KEY = 'europa27-chave-v1';
 const LANG_KEY = 'europa27-idioma';
+const DOCS_CACHE = 'europa27-docs';
+let KEY = null; // chave AES, guardada depois de desbloquear (para abrir os PDFs)
 
 /* =========================================================
    Idioma: português (padrão) ou inglês
@@ -109,6 +111,13 @@ const UI_EN = {
   'Moedas': 'Currencies', 'Seguro viagem e contatos': 'Travel insurance and contacts',
   'A preencher: seguradora, nº da apólice e telefone de assistência 24h; consulados do Brasil nas cidades do roteiro.': 'To be filled in: insurer, policy number and 24h assistance phone; Brazilian consulates in the cities on the trip.',
   // documentos
+  '📄 PDF': '📄 PDF', 'Reserva (PDF)': 'Booking (PDF)', 'Abrindo o PDF…': 'Opening the PDF…',
+  'Não foi possível abrir o PDF.': "Couldn't open the PDF.",
+  'Abra o app uma vez com internet para baixar este PDF.': 'Open the app once with internet to download this PDF.',
+  '⇪ Compartilhar / salvar PDF': '⇪ Share / save PDF', 'Hospedagens': 'Stays', 'Transportes': 'Transport',
+  'Disponíveis sem internet neste celular.': 'Available offline on this phone.',
+  'Baixando para uso sem internet…': 'Downloading for offline use…',
+  '{n} página': '{n} page', '{n} páginas': '{n} pages',
   'Ainda não há documentos.': 'No documents yet.',
   'Perto da viagem, os PDFs e QR codes de passagens, ingressos e seguro entram aqui e ficam disponíveis sem internet.': 'Closer to the trip, the PDFs and QR codes for tickets, passes and insurance will go here and work offline.',
   // senha
@@ -288,6 +297,11 @@ async function shareText(title, text) {
 /* =========================================================
    Componentes
    ========================================================= */
+const pdfLinks = (list) => (list || []).map((doc) =>
+  `<a class="doclink" href="#/doc/${doc.id}">${t('📄 PDF')}</a>`).join(' ');
+const bookingCell = (code, list) => (list && list.length)
+  ? `${code ? esc(code) + ' · ' : ''}${pdfLinks(list)}` : fill(code);
+
 function stayCard(s, opts = {}) {
   const name = s.hotel || t('Hospedagem em {c}', { c: cityName(s.cidade) });
   // Com coordenada GPS na planilha, o mapa vai direto ao ponto; senão, busca pelo nome/endereço.
@@ -301,7 +315,7 @@ function stayCard(s, opts = {}) {
       <dt>${t('Check-in')}</dt><dd>${fmtDayWeek(s.chegada)}${s.checkin ? ` · ${t('a partir das {h}', { h: s.checkin })}` : ''}</dd>
       <dt>${t('Check-out')}</dt><dd>${fmtDayWeek(s.saida)}${s.checkout ? ` · ${t('até {h}', { h: s.checkout })}` : ''}</dd>
       <dt>${t('Endereço')}</dt><dd>${fill(s.endereco)}</dd>
-      <dt>${t('Reserva')}</dt><dd>${fill(s.codigo)}</dd>
+      <dt>${t('Reserva')}</dt><dd>${bookingCell(s.codigo, s.pdfs)}</dd>
       ${s.cancelamento ? `<dt>${t('Cancelamento grátis')}</dt><dd>${t('até {d}', { d: /^\d{4}-/.test(s.cancelamento) ? fmtDay(s.cancelamento) : esc(s.cancelamento) })}</dd>` : ''}
       ${s.totalBRL ? `<dt>${t('Valor')}</dt><dd>${brl(s.totalBRL)}</dd>` : ''}
     </dl>
@@ -324,7 +338,7 @@ function moveCard(m) {
       <dt>${t('Para')}</dt><dd>${fill(m.destino)}</dd>
       <dt>${t('Chegada')}</dt><dd>${m.dataChegada ? fmtDayWeek(m.dataChegada) + (m.horaChegada ? ` · ${m.horaChegada}` : '') : (m.horaChegada || `<span class="missing">${t('a preencher')}</span>`)}</dd>
       <dt>${m.tipo === 'Voo' ? esc(d('Voo')) : t('Companhia')}</dt><dd>${fill(m.companhia)}</dd>
-      <dt>${t('Reserva')}</dt><dd>${fill(m.codigo)}</dd>
+      <dt>${t('Reserva')}</dt><dd>${bookingCell(m.codigo, m.pdfs)}</dd>
     </dl>
     ${m.obs ? `<p class="small muted">${esc(d(m.obs))}</p>` : ''}
     ${m.origem ? `<div class="actions"><a class="btn" href="${mapsUrl(m.origem)}" target="_blank" rel="noopener">${t('📍 Local de embarque')}</a></div>` : ''}
@@ -784,15 +798,150 @@ function viewUteis() {
   };
 }
 
+function allDocs() {
+  const out = [];
+  T.estadias.forEach((st) => (st.pdfs || []).forEach((doc) => out.push({ doc, kind: 'estadia', item: st })));
+  T.transportes.forEach((m) => (m.pdfs || []).forEach((doc) => out.push({ doc, kind: 'transporte', item: m })));
+  return out;
+}
+const findDoc = (id) => allDocs().find((x) => x.doc.id === id);
+const docTitle = (x) => x.kind === 'estadia'
+  ? (x.item.hotel || t('Hospedagem em {c}', { c: cityName(x.item.cidade) }))
+  : route(x.item.trecho);
+
 function viewDocumentos() {
+  const docs = allDocs();
+  if (!docs.length) {
+    return {
+      title: t('Documentos'), tab: 'mais', back: '#/mais',
+      html: `<div class="card empty">
+        <div style="font-size:34px">📄</div>
+        <p><b>${t('Ainda não há documentos.')}</b></p>
+        <p class="small">${t('Perto da viagem, os PDFs e QR codes de passagens, ingressos e seguro entram aqui e ficam disponíveis sem internet.')}</p>
+      </div>`,
+    };
+  }
+  const group = (kind, label) => {
+    const rows = docs.filter((x) => x.kind === kind).map((x) => {
+      const when = kind === 'estadia' ? `${cityName(x.item.cidade)} · ${fmtDay(x.item.chegada)} – ${fmtDay(x.item.saida)}` : fmtDayWeek(x.item.data);
+      return `<a class="row" href="#/doc/${x.doc.id}"><div class="date" style="font-size:22px">📄</div>
+        <div class="body"><div class="t">${esc(docTitle(x))}</div><div class="s">${esc(when)}</div></div><div class="chev">›</div></a>`;
+    }).join('');
+    return rows ? `<div class="section"><h2>${t(label)}</h2><div class="group">${rows}</div></div>` : '';
+  };
   return {
     title: t('Documentos'), tab: 'mais', back: '#/mais',
-    html: `<div class="card empty">
-      <div style="font-size:34px">📄</div>
-      <p><b>${t('Ainda não há documentos.')}</b></p>
-      <p class="small">${t('Perto da viagem, os PDFs e QR codes de passagens, ingressos e seguro entram aqui e ficam disponíveis sem internet.')}</p>
-    </div>`,
+    html: `<p class="small muted" style="margin-top:0">🔒 ${t('Disponíveis sem internet neste celular.')}</p>
+      ${group('estadia', 'Hospedagens')}${group('transporte', 'Transportes')}`,
   };
+}
+
+/* ---------- PDFs: baixados criptografados, guardados no celular, abertos dentro do app */
+const docUrl = (id) => new URL(`docs/${id}.bin`, location.href).href;
+
+async function docBytes(id) {
+  let res;
+  const cache = 'caches' in window ? await caches.open(DOCS_CACHE) : null;
+  if (cache) res = await cache.match(docUrl(id));
+  if (!res) {
+    try { res = await fetch(docUrl(id), { cache: 'no-cache' }); } catch (_) { res = null; }
+    if (!res || !res.ok) throw new Error(t('Abra o app uma vez com internet para baixar este PDF.'));
+    if (cache) await cache.put(docUrl(id), res.clone());
+  }
+  const buf = new Uint8Array(await res.arrayBuffer());
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, KEY, buf.slice(12));
+  return new Uint8Array(plain);
+}
+
+/* Depois de desbloquear: baixa os PDFs que ainda não estão no celular e apaga os que saíram da planilha. */
+async function prefetchDocs() {
+  if (!('caches' in window)) return;
+  try {
+    const cache = await caches.open(DOCS_CACHE);
+    const wanted = new Set(allDocs().map((x) => docUrl(x.doc.id)));
+    for (const req of await cache.keys()) if (!wanted.has(req.url)) await cache.delete(req);
+    for (const url of wanted) {
+      if (await cache.match(url)) continue;
+      const res = await fetch(url, { cache: 'no-cache' });
+      if (res.ok && !res.redirected) await cache.put(url, res);
+    }
+  } catch (_) { /* sem internet: tenta de novo na próxima abertura */ }
+}
+
+let pdfjsLib = null;
+async function loadPdfJs() {
+  if (!pdfjsLib) {
+    pdfjsLib = await import(new URL('vendor/pdfjs/pdf.min.js', location.href).href);
+    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('vendor/pdfjs/pdf.worker.min.js', location.href).href;
+  }
+  return pdfjsLib;
+}
+
+let docBack = '#/reservas';
+function viewDoc(id) {
+  const x = findDoc(id);
+  if (!x) return viewDocumentos();
+  return {
+    title: docTitle(x), tab: x.kind === 'estadia' ? 'reservas' : 'reservas', back: docBack,
+    html: `
+    <div class="actions" style="margin-top:0">
+      <button class="btn" type="button" id="sharepdf" disabled>${t('⇪ Compartilhar / salvar PDF')}</button>
+    </div>
+    <p class="small muted" id="pdfinfo">${t('Abrindo o PDF…')}</p>
+    <div id="pdfbox" class="pdfbox"></div>`,
+    after: () => { renderPdf(x.doc); },
+  };
+}
+
+async function renderPdf(doc) {
+  const box = $('#pdfbox');
+  try {
+    const bytes = await docBytes(doc.id);
+    const share = $('#sharepdf');
+    if (share) {
+      share.disabled = false;
+      share.addEventListener('click', () => sharePdf(bytes, doc.nome));
+    }
+    const lib = await loadPdfJs();
+    const pdf = await lib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+    if (!box.isConnected) return;
+    $('#pdfinfo').textContent = `${doc.nome} · ${plural(pdf.numPages, '{n} página', '{n} páginas')}`;
+    const width = box.clientWidth || 340;
+    const sharp = Math.min(window.devicePixelRatio || 1, 2) * 1.5; // nitidez extra para quando der zoom
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: (width / base.width) * sharp });
+      const canvas = document.createElement('canvas');
+      canvas.className = 'pdfpage';
+      canvas.width = Math.floor(vp.width);
+      canvas.height = Math.floor(vp.height);
+      if (!box.isConnected) return;
+      box.appendChild(canvas);
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+    }
+  } catch (e) {
+    if (!box || !box.isConnected) return;
+    const msg = e && e.message && e.message.includes(t('Abra o app uma vez com internet para baixar este PDF.'))
+      ? e.message : t('Não foi possível abrir o PDF.');
+    $('#pdfinfo').textContent = '';
+    box.innerHTML = `<div class="card empty">${esc(msg)}</div>`;
+  }
+}
+
+async function sharePdf(bytes, name) {
+  const file = new File([bytes], name, { type: 'application/pdf' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
 /* =========================================================
@@ -801,11 +950,12 @@ function viewDocumentos() {
 const ROUTES = {
   hoje: viewHoje, roteiro: viewRoteiro, dia: viewDia, reservas: viewReservas,
   notas: viewNotas, nota: viewNota, mais: viewMais,
-  orcamento: viewOrcamento, checklist: viewChecklist, uteis: viewUteis, documentos: viewDocumentos,
+  orcamento: viewOrcamento, checklist: viewChecklist, uteis: viewUteis, documentos: viewDocumentos, doc: viewDoc,
 };
 
 function render() {
   const [name, arg] = location.hash.replace(/^#\/?/, '').split('/');
+  if (name !== 'doc') docBack = location.hash || '#/hoje';
   const view = (ROUTES[name] || viewHoje)(arg);
   const appName = LANG === 'en' ? 'Europe 2027' : 'Europa 2027';
   const title = view.title === 'Europa 2027' ? appName : view.title;
@@ -838,7 +988,9 @@ async function tryStoredKey(enc) {
     const stored = JSON.parse(localStorage.getItem(KEY_KEY));
     if (!stored || stored.salt !== enc.salt) return null;
     const key = await crypto.subtle.importKey('raw', unb64(stored.key), 'AES-GCM', false, ['decrypt']);
-    return await decryptWith(key, enc);
+    const data = await decryptWith(key, enc);
+    KEY = key;
+    return data;
   } catch (_) { return null; }
 }
 
@@ -871,6 +1023,7 @@ function askPassword(enc) {
             base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
           const data = await decryptWith(key, enc);
           localStorage.setItem(KEY_KEY, JSON.stringify({ salt: enc.salt, key: b64(await crypto.subtle.exportKey('raw', key)) }));
+          KEY = key;
           resolve(data);
         } catch (_) {
           $('#msg').textContent = t('Senha incorreta.');
@@ -925,6 +1078,7 @@ unlock().then((data) => {
   window.addEventListener('pageshow', refreshIfDayChanged);
   window.addEventListener('focus', refreshIfDayChanged);
   setInterval(refreshIfDayChanged, 60 * 1000);
+  prefetchDocs();
 }).catch((e) => {
   $('#view').innerHTML = `<div class="card empty">${esc(e.message)}</div>`;
 });
