@@ -140,18 +140,27 @@ function applyChrome() {
     a.querySelector('span').textContent = t(label);
   });
   $('#back').setAttribute('aria-label', t('Voltar'));
+  document.querySelectorAll('[data-flag]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.flag === LANG);
+    b.setAttribute('aria-pressed', String(b.dataset.flag === LANG));
+  });
+}
+/* O que redesenhar quando o idioma muda: a tela de senha ou a tela atual do app. */
+let onLangChange = () => {};
+function changeLang(lang) {
+  if (lang === LANG) return;
+  setLang(lang);
+  onLangChange();
 }
 const langSwitch = () => `
   <nav class="seg lang">
     <a href="#" data-lang="pt" class="${LANG === 'pt' ? 'active' : ''}">🇧🇷 Português</a>
     <a href="#" data-lang="en" class="${LANG === 'en' ? 'active' : ''}">🇬🇧 English</a>
   </nav>`;
-function bindLangSwitch(onChange) {
-  document.querySelectorAll('[data-lang]').forEach((a) => a.addEventListener('click', (e) => {
+function bindLangSwitch() {
+  document.querySelectorAll('#view [data-lang]').forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
-    if (a.dataset.lang === LANG) return;
-    setLang(a.dataset.lang);
-    onChange();
+    changeLang(a.dataset.lang);
   }));
 }
 
@@ -667,7 +676,7 @@ function viewMais() {
     <p class="small muted" style="margin-top:20px;text-align:center">${t('Dados da planilha “{p}”', { p: esc(T.planilha) })}<br>${t('atualizados em {d}', { d: esc(T.geradoEm) })}</p>
     <div style="text-align:center"><button class="btn" type="button" id="forget">${t('🔒 Esquecer senha neste celular')}</button></div>`,
     after: () => {
-      bindLangSwitch(render);
+      bindLangSwitch();
       $('#forget').addEventListener('click', forgetKey);
       const sel = $('#sim');
       sel.value = sessionStorage.getItem(SIM_KEY) || '';
@@ -839,8 +848,7 @@ function askPassword(enc) {
     const draw = () => {
       $('#title').textContent = LANG === 'en' ? 'Europe 2027' : 'Europa 2027';
       $('#view').innerHTML = `
-        ${langSwitch()}
-        <section class="hero" style="margin-top:12px">
+        <section class="hero" style="margin-top:8px">
           <div class="kicker">${t('Acesso protegido')}</div>
           <h2>${LANG === 'en' ? 'Europe 2027' : 'Europa 2027'}</h2>
           <div class="sub">${t('Digite a senha da viagem. Ela é pedida só uma vez neste celular.')}</div>
@@ -851,7 +859,6 @@ function askPassword(enc) {
           <button class="btn primary block" style="margin-top:12px" type="submit">${t('Entrar')}</button>
           <div class="saved" id="msg"></div>
         </form>`;
-      bindLangSwitch(draw);
       $('#pass').focus();
       $('#unlock').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -869,6 +876,7 @@ function askPassword(enc) {
         }
       });
     };
+    onLangChange = draw;
     draw();
   });
 }
@@ -899,8 +907,16 @@ function refreshIfDayChanged() {
 }
 
 applyChrome();
+document.querySelectorAll('[data-flag]').forEach((b) => b.addEventListener('click', () => changeLang(b.dataset.flag)));
 unlock().then((data) => {
   T = data;
+  onLangChange = () => {
+    // preserva rascunho de nota que esteja sendo digitado
+    const ta = $('#notetext');
+    const draft = ta ? ta.value : null;
+    render();
+    if (draft != null && $('#notetext')) $('#notetext').value = draft;
+  };
   document.body.classList.remove('locked');
   window.addEventListener('hashchange', render);
   render();
