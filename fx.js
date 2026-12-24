@@ -172,6 +172,24 @@ const FX = (() => {
     }),
     home: () => [[60, 0], [64, 0.14], [67, 0.28], [72, 0.42], [76, 0.7]].forEach(([m, t]) => mallet(m, t, 0.11, 1.4)),
     takeoff: () => { SOUNDS.chime(); setTimeout(() => ready() && SOUNDS.whoosh(), 700); },
+    // bocejo do copiloto acordando
+    yawn: () => {
+      const lp = filter('lowpass', 1400, 1);
+      tone({ f: 260, f2: 520, type: 'sawtooth', dur: 0.45, vol: 0.12, attack: 0.08, dest: lp });
+      tone({ f: 520, f2: 210, type: 'sawtooth', t: 0.42, dur: 0.6, vol: 0.1, attack: 0.02, dest: lp });
+    },
+    // patinhas correndo
+    patter: () => { for (let i = 0; i < 10; i++) noise({ type: 'bandpass', f: rnd(900, 1500), q: 3, t: i * 0.11, dur: 0.025, vol: 0.1 }); },
+    flap: () => { for (let i = 0; i < 6; i++) noise({ type: 'lowpass', f: 700, t: i * 0.09, dur: 0.06, vol: 0.18, attack: 0.01 }); },
+    coo: () => [0, 0.32].forEach((t) => tone({ f: 330, f2: 260, t, dur: 0.28, vol: 0.12, attack: 0.04, vibrato: 8 })),
+    quack: () => {
+      const bp = filter('bandpass', 1100, 4);
+      [0, 0.22].forEach((t) => tone({ f: 420, f2: 300, type: 'sawtooth', t, dur: 0.16, vol: 0.35, attack: 0.01, dest: bp }));
+    },
+    ufo: () => tone({ f: 600, f2: 1400, type: 'sine', dur: 1.4, vol: 0.08, attack: 0.1, vibrato: 60 }),
+    swish: () => noise({ type: 'bandpass', f: 1800, f2: 600, q: 1.5, dur: 0.35, vol: 0.12, attack: 0.05 }),
+    lucky: () => [76, 79, 84, 88, 91].forEach((m, i) => mallet(m, i * 0.08, 0.09, 0.8)),
+    catch: () => { SOUNDS.pop(); },
   };
   function play(name, ...args) {
     if (!soundOn() || !SOUNDS[name]) return;
@@ -237,6 +255,47 @@ const FX = (() => {
         c2.restore();
       });
     }, 4.3);
+  }
+  // Faísca rápida num ponto (quando pega um achado).
+  function burstAt(x, y, emoji = ['✨', '⭐']) {
+    if (calm()) return;
+    const { cv, c2, W, H } = layer(98);
+    const ps = Array.from({ length: 28 }, (_, i) => ({
+      x, y, vx: rnd(-1, 1) * 320, vy: rnd(-1, 0.4) * 380, r: rnd(0, 6), c: pick(COLORS), e: i % 5 === 0 ? pick(emoji) : null, s: rnd(14, 22),
+    }));
+    loop(cv, (sec, dt) => {
+      c2.clearRect(0, 0, W, H);
+      c2.globalAlpha = Math.max(0, 1 - sec / 1.2);
+      ps.forEach((p) => {
+        p.vy += 700 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 5;
+        c2.save(); c2.translate(p.x, p.y); c2.rotate(p.r);
+        if (p.e) { c2.font = `${p.s}px serif`; c2.fillText(p.e, 0, 0); } else { c2.fillStyle = p.c; c2.fillRect(-3, -2, 6, 4); }
+        c2.restore();
+      });
+    }, 1.3);
+  }
+  // O beagle atravessa a tela correndo e deixa pegadas.
+  function dogRun() {
+    if (calm() || document.querySelector('.dogrun')) return;
+    const box = document.createElement('div');
+    box.className = 'dogrun';
+    const y = innerHeight * rnd(0.45, 0.72);
+    box.innerHTML = `<span class="dog" style="top:${y}px">🐕</span>`;
+    document.body.appendChild(box);
+    play('patter'); setTimeout(() => play('woof'), 500);
+    const dog = box.querySelector('.dog');
+    let n = 0;
+    const trail = setInterval(() => {
+      if (!dog.isConnected) { clearInterval(trail); return; }
+      const r = dog.getBoundingClientRect();
+      const s = document.createElement('span');
+      s.className = 'print';
+      s.textContent = '🐾';
+      s.style.cssText = `left:${r.left + r.width * 0.7}px;top:${y + 30 + (n++ % 2 ? 6 : -6)}px`;
+      box.appendChild(s);
+    }, 140);
+    setTimeout(() => { clearInterval(trail); }, 2700);
+    setTimeout(() => box.remove(), 5200);
   }
   // Chuva de emojis caindo devagar, balançando.
   function rain(emoji, { count = 26, seconds = 6 } = {}) {
@@ -432,5 +491,5 @@ const FX = (() => {
       <svg class="skyline" viewBox="0 0 360 90" preserveAspectRatio="xMidYMax meet">${(SKYLINE[kind] || SKYLINE.home)()}</svg></div>`;
   }
 
-  return { play, soundOn, setSound, ready, buzz, burst, rain, snow, fireworks, paws, scene, sceneKey, timeOfDay, calm };
+  return { play, soundOn, setSound, ready, buzz, burst, burstAt, rain, snow, fireworks, paws, dogRun, scene, sceneKey, timeOfDay, calm };
 })();

@@ -151,6 +151,21 @@ const UI_EN = {
   'Os sons são criados pelo próprio app, sem internet.': 'All sounds are made by the app itself, offline.',
   'Você achou o segredo do copiloto! 🐾': "You found the copilot's secret! 🐾", 'Fogos': 'Fireworks', 'Natal': 'Christmas',
   'Dica: toque 5 vezes rápido no desenho do copiloto. 🤫': 'Tip: tap the copilot drawing 5 times fast. 🤫',
+  'Balão viajante': 'Travelling balloon', 'Estrela cadente': 'Shooting star', 'Pombo turista': 'Tourist pigeon', 'Avião de papel': 'Paper plane',
+  'Arco-íris': 'Rainbow', 'Patinho do canal': 'Canal duckling', 'Trevo de quatro folhas': 'Four-leaf clover', 'OVNI europeu': 'European UFO',
+  'aparece de dia': 'shows up by day', 'só à noite': 'only at night', 'anda por aí': 'wanders around', 'traz um bilhete': 'brings a note',
+  'depois da chuva': 'after the rain', 'gosta de água': 'likes water', 'muito raro': 'very rare', 'raríssimo': 'extremely rare',
+  'Achados da viagem': 'Trip finds', 'Novo no álbum!': 'New in the album!', 'Pegou!': 'Got it!',
+  'Fiquem de olho na tela Hoje: de vez em quando alguma coisa passa voando, andando ou nadando. Toquem para pegar!': 'Keep an eye on the Today screen: now and then something flies, walks or swims by. Tap to catch it!',
+  'Bilhete do avião de papel': 'Note from the paper plane', 'Legal!': 'Cool!', 'Você sabia?': 'Did you know?',
+  'Zzz… cochilando. Toque em mim para me acordar 💤': 'Zzz… napping. Tap me to wake me up 💤', 'Ah! Cochilei… 🥱': 'Oh! I dozed off… 🥱',
+  'toque no balão para curiosidades': 'tap the bubble for fun facts',
+  'até a decolagem': 'until takeoff', 'Ao vivo': 'Live', 'Próxima partida': 'Next departure', 'Em viagem': 'On the way', 'Chegaram!': 'You made it!',
+  'Partida em': 'Departs in', 'Sai às {h} de {c}': 'Leaves {c} at {h}', 'Chegada às {h} em {c} (hora local)': 'Arrives in {c} at {h} (local time)',
+  'Faltam {t}': '{t} to go', 'Agora: {v} {a} → {b}': 'Now: {v} {a} → {b}', 'Conexão em {c} · próximo voo {v} às {h}': 'Layover in {c} · next flight {v} at {h}',
+  'Agora em {c}: {h}': 'Now in {c}: {h}', 'Bem-vindos a {c}! Hora local: {h}': 'Welcome to {c}! Local time: {h}',
+  'Voo internacional: cheguem ao aeroporto 3 h antes. Passaportes e ETA à mão! 🛂': 'International flight: get to the airport 3 h early. Passports and ETA handy! 🛂',
+  'Sacuda o celular e veja o que acontece. 📳': 'Shake your phone and see what happens. 📳', '📳 Ativar “sacudir” no iPhone': '📳 Turn on “shake” on iPhone',
 };
 
 function t(s, vars) {
@@ -477,6 +492,7 @@ function buddyCard(msg, kicker = 'O copiloto de quatro patas diz') {
     <div class="bubble">
       <div class="kicker">🐾 ${esc(t(kicker))}</div>
       <p>${esc(msg)}</p>
+      <div class="more">💡 ${t('toque no balão para curiosidades')}</div>
     </div>
   </section>`;
 }
@@ -758,7 +774,8 @@ function viewPassaporte() {
       <div class="pp-title"><span>${t('Carimbos')}</span><span>${count}/${list.length}</span></div>
       <div class="stamps">${list.map((st, i) => stampHTML(st, i, done[i], today)).join('')}</div>
       ${count === 0 ? `<p class="small muted pp-note">${t('Os carimbos aparecem sozinhos no dia em que vocês chegam em cada cidade.')}</p>` : ''}
-    </section>`,
+    </section>
+    ${albumHTML()}`,
     after: () => {
       if (calm()) return;
       const view = $('#view');
@@ -814,29 +831,304 @@ function animateHoje() {
     const name = location.hash.replace(/^#\/?/, '').split('/')[0];
     if (name !== '' && name !== 'hoje') return;
     const today = todayISO();
+    const day = T.dias.find((x) => x.data === today);
+    const stay = day && day.estadia != null ? T.estadias[day.estadia] : null;
+    const nextStay = T.estadias.find((s) => s.chegada >= today);
+    factCity = stay ? FX.sceneKey(stay.cidade) : today >= T.viagem.inicio && nextStay ? FX.sceneKey(nextStay.cidade) : null;
+    armIdle();
+    scheduleFind();
     const md = today.slice(5);
     if ((md === '12-24' || md === '12-25') && !stopSnow) stopSnow = FX.snow();
     maybeFesta(today);
   });
 }
 
-/* Toques escondidos: placar gira de novo; copiloto late; 5 toques rápidos = segredo. */
+/* Toques escondidos: placar gira de novo; copiloto late; 5 toques rápidos = o beagle sai correndo. */
 let buddyTaps = [];
 document.addEventListener('click', (e) => {
   const board = e.target.closest && e.target.closest('.flipboard');
   if (board && !calm()) runFlips(board);
+  const bubble = e.target.closest && e.target.closest('.buddy .bubble');
+  if (bubble) nextFact(bubble);
+});
+document.addEventListener('pointerdown', (e) => {
   const img = e.target.closest && e.target.closest('.buddy img, .team img, .pp-bio img');
   if (!img) return;
   const now = Date.now();
-  buddyTaps = buddyTaps.filter((x) => now - x < 2500).concat(now);
+  buddyTaps = buddyTaps.filter((x) => now - x < 3000).concat(now);
+  const buddy = img.closest('.buddy');
+  if (buddy && buddy.classList.contains('sleep')) { wakeBuddy(buddy); return; }
   if (!calm()) { img.classList.remove('hop'); void img.offsetWidth; img.classList.add('hop'); }
   if (buddyTaps.length >= 5) {
     buddyTaps = [];
-    FX.play('woof'); setTimeout(() => FX.play('woof'), 650);
-    FX.paws(); FX.buzz([30, 60, 30]);
+    FX.dogRun(); FX.buzz([30, 60, 30]);
     toast(t('Você achou o segredo do copiloto! 🐾'));
   } else FX.play(buddyTaps.length % 2 ? 'woof' : 'squeak');
 });
+
+/* Sacudir o celular: o beagle atravessa a tela (Android direto; iPhone pede permissão em Mais). */
+let lastShake = 0;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || !T) return;
+  if (Math.hypot(a.x || 0, a.y || 0, a.z || 0) > 32 && Date.now() - lastShake > 4000) {
+    lastShake = Date.now();
+    FX.dogRun(); FX.buzz(60);
+  }
+}
+const needsMotionPermission = () => !!(window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function');
+if (window.DeviceMotionEvent && !needsMotionPermission()) addEventListener('devicemotion', onMotion);
+
+/* Curiosidades: o copiloto conta uma por toque no balão. */
+const FACTS = {
+  london: [
+    ['“Big Ben” é o nome do sino. A torre se chama Elizabeth Tower desde 2012.', '“Big Ben” is the name of the bell. The tower has been called Elizabeth Tower since 2012.'],
+    ['O metrô de Londres, de 1863, é o mais antigo do mundo.', 'The London Underground, opened in 1863, is the oldest metro in the world.'],
+    ['A London Eye tem 32 cápsulas, uma para cada distrito de Londres.', 'The London Eye has 32 capsules, one for each London borough.'],
+    ['Os grandes museus nacionais de Londres, como o British Museum, têm entrada gratuita.', "London's big national museums, like the British Museum, are free to enter."],
+    ['A troca da guarda no Palácio de Buckingham acontece em vários dias da semana. Vale conferir a agenda antes.', 'The Changing of the Guard at Buckingham Palace happens on several days a week. Check the schedule first.'],
+  ],
+  amsterdam: [
+    ['Amsterdã tem mais bicicletas do que moradores.', 'Amsterdam has more bicycles than residents.'],
+    ['A cidade tem cerca de 165 canais e mais de 1.500 pontes.', 'The city has about 165 canals and more than 1,500 bridges.'],
+    ['As casas de canal têm um gancho no topo para içar os móveis pela janela: as escadas são estreitas demais!', 'Canal houses have a hook at the top to hoist furniture through the windows: the stairs are too narrow!'],
+    ['Boa parte de Amsterdã fica abaixo do nível do mar.', 'A good part of Amsterdam lies below sea level.'],
+    ['Cuidado com as ciclovias vermelhas: lá a preferência é sempre das bicicletas. 🚲', 'Watch out for the red bike lanes: bikes always have right of way there. 🚲'],
+  ],
+  paris: [
+    ['Depois que escurece, a Torre Eiffel pisca por 5 minutos a cada hora cheia.', 'After dark, the Eiffel Tower sparkles for 5 minutes on every hour.'],
+    ['A Torre Eiffel foi feita para a Exposição de 1889 e era para ser temporária.', 'The Eiffel Tower was built for the 1889 World Fair and was meant to be temporary.'],
+    ['Com o calor do verão, o ferro dilata e a Torre Eiffel fica até uns 15 cm mais alta.', 'In summer heat the iron expands and the Eiffel Tower grows up to about 15 cm taller.'],
+    ['O Louvre é o museu mais visitado do mundo.', 'The Louvre is the most visited museum in the world.'],
+    ['O “ponto zero” das estradas da França fica no chão, em frente à Notre-Dame.', "The “point zero” of France's roads is set in the ground in front of Notre-Dame."],
+  ],
+  interlaken: [
+    ['Interlaken quer dizer “entre lagos”: fica entre o lago de Thun e o de Brienz.', 'Interlaken means “between lakes”: it sits between Lake Thun and Lake Brienz.'],
+    ['A estação do Jungfraujoch, a 3.454 m, é a mais alta da Europa.', 'The Jungfraujoch station, at 3,454 m, is the highest in Europe.'],
+    ['Interlaken é um dos lugares mais famosos do mundo para voar de parapente. 🪂', 'Interlaken is one of the most famous places in the world for paragliding. 🪂'],
+    ['Na Suíça, os trens são famosos pela pontualidade: atraso de poucos minutos já vira notícia.', 'Swiss trains are famous for punctuality: a few minutes late is already news.'],
+  ],
+  zurich: [
+    ['Zurique tem mais de 1.200 fontes, e a água de quase todas é potável.', 'Zurich has more than 1,200 fountains, and the water in almost all of them is drinkable.'],
+    ['O relógio da igreja de St. Peter tem o maior mostrador de igreja da Europa: 8,7 m.', "St. Peter's church clock has the largest church clock face in Europe: 8.7 m."],
+    ['Zurique é a maior cidade da Suíça, mas a capital é Berna.', "Zurich is Switzerland's largest city, but the capital is Bern."],
+    ['Os suíços comem cerca de 10 kg de chocolate por pessoa por ano. 🍫', 'The Swiss eat about 10 kg of chocolate per person per year. 🍫'],
+  ],
+};
+let factCity = null;
+const factBag = {};
+function pickFact(city) {
+  const keys = Object.keys(FACTS);
+  const k = FACTS[city] ? city : keys[Math.floor(Math.random() * keys.length)];
+  if (!factBag[k] || !factBag[k].length) factBag[k] = FACTS[k].map((_, i) => i).sort(() => Math.random() - 0.5);
+  const [pt, en] = FACTS[k][factBag[k].pop()];
+  return { k, text: LANG === 'en' ? en : pt };
+}
+const FACT_CITY_NAME = { london: 'Londres', amsterdam: 'Amsterdã', paris: 'Paris', interlaken: 'Interlaken', zurich: 'Zurique' };
+function nextFact(bubble) {
+  const buddy = bubble.closest('.buddy');
+  if (buddy.classList.contains('sleep')) { wakeBuddy(buddy); return; }
+  const f = pickFact(factCity);
+  const p = bubble.querySelector('p');
+  bubble.querySelector('.kicker').textContent = `💡 ${t('Você sabia?')} · ${cityName(FACT_CITY_NAME[f.k])}`;
+  p.textContent = f.text;
+  bubble.classList.remove('flipin'); void bubble.offsetWidth; bubble.classList.add('flipin');
+  FX.play('sparkle');
+}
+
+/* O copiloto cochila se ninguém mexe no app (mais rápido à noite). */
+let idleTimer = null;
+function armIdle() {
+  clearTimeout(idleTimer);
+  const b = $('#view .buddy');
+  if (!b || b.classList.contains('sleep')) return;
+  const h = new Date().getHours();
+  idleTimer = setTimeout(() => sleepBuddy(b), h >= 23 || h < 6 ? 8000 : 45000);
+}
+['pointerdown', 'scroll', 'keydown'].forEach((ev) => addEventListener(ev, () => { if (idleTimer) armIdle(); }, { passive: true }));
+function sleepBuddy(b) {
+  if (!b.isConnected || calm()) return;
+  const p = b.querySelector('.bubble p');
+  b.dataset.msg = p.textContent;
+  b.dataset.kick = b.querySelector('.bubble .kicker').textContent;
+  b.classList.add('sleep');
+  p.textContent = t('Zzz… cochilando. Toque em mim para me acordar 💤');
+}
+function wakeBuddy(b) {
+  b.classList.remove('sleep');
+  const p = b.querySelector('.bubble p');
+  p.textContent = t('Ah! Cochilei… 🥱');
+  FX.play('yawn');
+  const img = b.querySelector('img');
+  img.classList.remove('hop'); void img.offsetWidth; img.classList.add('hop');
+  setTimeout(() => { if (b.isConnected && !b.classList.contains('sleep')) { p.textContent = b.dataset.msg; b.querySelector('.bubble .kicker').textContent = b.dataset.kick; } }, 2200);
+  armIdle();
+}
+
+/* Achados: de vez em quando alguma coisa passa pela tela. Tocar = pegar e guardar no álbum. */
+const FINDS_KEY = 'europa27-achados';
+const FINDS = [
+  { id: 'balao', icon: '🎈', name: 'Balão viajante', hint: 'aparece de dia', move: 'rise', sound: 'pop', when: (tod) => tod !== 'night' },
+  { id: 'estrela', icon: '🌠', name: 'Estrela cadente', hint: 'só à noite', move: 'shoot', sound: 'sparkle', when: (tod) => tod === 'night' || tod === 'dusk' },
+  { id: 'pombo', icon: '🕊️', name: 'Pombo turista', hint: 'anda por aí', move: 'walk', sound: 'flap' },
+  { id: 'aviao', icon: '📨', name: 'Avião de papel', hint: 'traz um bilhete', move: 'glide', sound: 'swish' },
+  { id: 'arcoiris', icon: '🌈', name: 'Arco-íris', hint: 'depois da chuva', move: 'fade', sound: 'lucky', when: (tod) => tod === 'day' || tod === 'dawn' },
+  { id: 'pato', icon: '🦆', name: 'Patinho do canal', hint: 'gosta de água', move: 'swim', sound: 'quack' },
+  { id: 'trevo', icon: '🍀', name: 'Trevo de quatro folhas', hint: 'muito raro', move: 'peek', sound: 'lucky', weight: 0.35 },
+  { id: 'ovni', icon: '🛸', name: 'OVNI europeu', hint: 'raríssimo', move: 'ufo', sound: 'ufo', weight: 0.2 },
+];
+const loadFinds = () => { try { return JSON.parse(localStorage.getItem(FINDS_KEY)) || {}; } catch (e) { return {}; } };
+let findsThisSession = 0, findTimer = null;
+function scheduleFind() {
+  clearTimeout(findTimer);
+  if (calm() || findsThisSession >= 3 || Math.random() > 0.7) return;
+  findTimer = setTimeout(spawnFind, 5000 + Math.random() * 15000);
+}
+function spawnFind(forceId) {
+  if (document.querySelector('.festa, .intro, .find')) { if (!forceId) scheduleFind(); return; }
+  const tod = FX.timeOfDay(), have = loadFinds();
+  const pool = FINDS.filter((f) => (forceId ? f.id === forceId : !f.when || f.when(tod)));
+  if (!pool.length) return;
+  const weights = pool.map((f) => (f.weight || 1) * (have[f.id] ? 1 : 2.2));
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0), f = pool[0];
+  for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { f = pool[i]; break; } }
+  findsThisSession++;
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = `find move-${f.move}`;
+  el.setAttribute('aria-label', t(f.name));
+  el.style.setProperty('--x', `${10 + Math.random() * 70}vw`);
+  el.style.setProperty('--y', `${18 + Math.random() * 45}vh`);
+  el.innerHTML = `<span>${f.icon}</span>`;
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); catchFind(el, f); }, { once: true });
+  el.addEventListener('animationend', (e) => { if (e.target === el && !el.classList.contains('caught')) el.remove(); });
+  document.body.appendChild(el);
+  if (f.id === 'ovni') FX.play('ufo');
+  if (f.id === 'pato') FX.play('quack');
+  if (f.id === 'pombo') FX.play('coo');
+}
+function catchFind(el, f) {
+  const r = el.getBoundingClientRect();
+  el.classList.add('caught');
+  setTimeout(() => el.remove(), 450);
+  FX.burstAt(r.left + r.width / 2, r.top + r.height / 2, [f.icon, '✨']);
+  FX.play(f.sound); FX.buzz(30);
+  const have = loadFinds();
+  const isNew = !have[f.id];
+  have[f.id] = (have[f.id] || 0) + 1;
+  localStorage.setItem(FINDS_KEY, JSON.stringify(have));
+  const got = FINDS.filter((x) => have[x.id]).length;
+  if (f.id === 'aviao') { showNote(); return; }
+  toast(`${f.icon} ${t(f.name)}! ${isNew ? t('Novo no álbum!') : t('Pegou!')} (${got}/${FINDS.length})`);
+}
+function showNote() {
+  const f = pickFact(factCity);
+  const el = document.createElement('div');
+  el.className = 'festa note';
+  el.setAttribute('role', 'dialog');
+  el.innerHTML = `<div class="card"><div class="emoji">📨</div><h2>${t('Bilhete do avião de papel')}</h2>
+    <p class="muted">💡 ${esc(f.text)}</p><button class="btn primary block" type="button">${t('Legal!')}</button></div>`;
+  el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('button')) { el.classList.add('out'); setTimeout(() => el.remove(), 350); } });
+  document.body.appendChild(el);
+}
+function albumHTML() {
+  const have = loadFinds();
+  const got = FINDS.filter((f) => have[f.id]).length;
+  return `<section class="visas album">
+    <div class="pp-title"><span>${t('Achados da viagem')}</span><span>${got}/${FINDS.length}</span></div>
+    <div class="finds">${FINDS.map((f) => (have[f.id]
+      ? `<div class="fnd got"><div class="ic">${f.icon}</div><div class="nm">${t(f.name)}</div><div class="ct">×${have[f.id]}</div></div>`
+      : `<div class="fnd"><div class="ic">❔</div><div class="nm">???</div><div class="ct">${t(f.hint)}</div></div>`)).join('')}</div>
+    <p class="small pp-note">${t('Fiquem de olho na tela Hoje: de vez em quando alguma coisa passa voando, andando ou nadando. Toquem para pegar!')}</p>
+  </section>`;
+}
+
+/* Tempo real: contagem até a decolagem e acompanhamento de voos/trens no dia. */
+const zoneOf = (place) => {
+  const p = plain(place);
+  if (/curitiba|cwb|gru|sao paulo/.test(p)) return 'br';
+  if (/bog/.test(p)) return 'bog';
+  if (/londres|london|lhr/.test(p)) return 'uk';
+  return 'cet';
+};
+const utcOffset = (zone, iso) => {
+  const summer = iso >= '2027-03-28';
+  return zone === 'br' ? -3 : zone === 'bog' ? -5 : zone === 'uk' ? (summer ? 1 : 0) : (summer ? 2 : 1);
+};
+function atUTC(iso, hhmm, zone) {
+  const [y, m, dd] = iso.split('-').map(Number), [h, mi] = hhmm.slice(0, 5).split(':').map(Number);
+  return Date.UTC(y, m - 1, dd, h - utcOffset(zone, iso), mi);
+}
+function nowMs() {
+  const real = new Date(), sim = todayISO();
+  const hhmm = sessionStorage.getItem('europa27-simular-hora');
+  if (sim === isoOf(real) && !hhmm) return real.getTime();
+  const [y, m, dd] = sim.split('-').map(Number);
+  const [h, mi] = hhmm ? hhmm.split(':').map(Number) : [real.getHours(), real.getMinutes()];
+  return new Date(y, m - 1, dd, h, mi, real.getSeconds()).getTime();
+}
+function journeys() {
+  return T.transportes.filter((m) => m.data && m.hora && m.dataChegada && m.horaChegada).map((m) => {
+    const [a, b] = m.trecho.split('→').map((x) => x.trim());
+    const legs = (m.trechos || []).filter((l) => l.de && l.para && l.data && l.sai && l.chega).map((l) => {
+      const arrDate = /\+1/.test(l.chega) ? addDays(l.data, 1) : l.data;
+      return { voo: l.voo, de: l.de.split(' ')[0], para: l.para.split(' ')[0], sai: l.sai,
+        s: atUTC(l.data, l.sai, zoneOf(l.de)), e: atUTC(arrDate, l.chega, zoneOf(l.para)) };
+    });
+    return { m, a, b, dep: atUTC(m.data, m.hora, zoneOf(a)), arr: atUTC(m.dataChegada, m.horaChegada, zoneOf(b)), legs };
+  });
+}
+const dur = (ms, secs) => {
+  const sTot = Math.max(0, Math.floor(ms / 1000));
+  const dd = Math.floor(sTot / 86400), h = Math.floor((sTot % 86400) / 3600), mi = Math.floor((sTot % 3600) / 60), se = sTot % 60;
+  return [dd ? `${dd}d` : '', dd || h ? `${h}h` : '', `${String(mi).padStart(dd || h ? 2 : 1, '0')}min`, secs ? `${String(se).padStart(2, '0')}s` : ''].filter(Boolean).join(' ');
+};
+const localHM = (ms, zone, iso) => new Date(ms + utcOffset(zone, iso) * 3600e3).toISOString().slice(11, 16);
+const activeJourney = (now) => journeys().find((j) => now >= j.dep - 30 * 3600e3 && now <= j.arr + 4 * 3600e3);
+let liveTimer = null;
+function tickLive() {
+  const now = nowMs();
+  const tk = $('#ticker');
+  if (tk) {
+    const first = journeys()[0];
+    if (first && first.dep > now) tk.textContent = `⏱ ${dur(first.dep - now, true)} ${t('até a decolagem')}`;
+  }
+  const box = $('#live');
+  if (!box) return;
+  const j = activeJourney(now);
+  if (!j) { box.hidden = true; return; }
+  box.hidden = false;
+  const icon = j.m.tipo === 'Voo' ? '✈️' : '🚆';
+  const orig = cityName(j.a), dest = cityName(j.b), zb = zoneOf(j.b);
+  let kicker, big, lines = [], pct = null;
+  if (now < j.dep) {
+    kicker = `⏳ ${t('Próxima partida')}`;
+    big = `${t('Partida em')} ${dur(j.dep - now, true)}`;
+    lines.push(t('Sai às {h} de {c}', { h: j.m.hora, c: orig }) + (j.m.companhia ? ` · ${esc(j.m.companhia)}` : ''));
+    if (j.m.tipo === 'Voo' && j.dep - now < 8 * 3600e3) lines.push(t('Voo internacional: cheguem ao aeroporto 3 h antes. Passaportes e ETA à mão! 🛂'));
+  } else if (now < j.arr) {
+    pct = (now - j.dep) / (j.arr - j.dep);
+    kicker = `<span class="rec"></span> ${t('Ao vivo')} · ${t('Em viagem')}`;
+    big = t('Faltam {t}', { t: dur(j.arr - now, false) });
+    const leg = j.legs.find((l) => now >= l.s && now <= l.e);
+    const nextLeg = j.legs.find((l) => l.s > now);
+    if (leg) lines.push(t('Agora: {v} {a} → {b}', { v: leg.voo, a: leg.de, b: leg.para }));
+    else if (nextLeg) lines.push(t('Conexão em {c} · próximo voo {v} às {h}', { c: nextLeg.de, v: nextLeg.voo, h: nextLeg.sai }));
+    lines.push(t('Chegada às {h} em {c} (hora local)', { h: j.m.horaChegada, c: dest }));
+    lines.push(t('Agora em {c}: {h}', { c: dest, h: localHM(now, zb, j.m.dataChegada) }));
+  } else {
+    kicker = `🛬 ${t('Chegaram!')}`;
+    big = t('Bem-vindos a {c}! Hora local: {h}', { c: dest, h: localHM(now, zb, j.m.dataChegada) });
+  }
+  box.innerHTML = `<div class="kicker">${kicker}</div><h3>${icon} ${esc(orig)} → ${esc(dest)}</h3><div class="livebig">${big}</div>
+    ${pct != null ? `<div class="track"><div class="fill" style="width:${(pct * 100).toFixed(2)}%"></div><svg class="pplane" style="left:${(pct * 100).toFixed(2)}%" viewBox="-14 -11 28 22"><path d="${PLANE}"/></svg></div>` : ''}
+    ${lines.map((l) => `<p class="small muted">${l}</p>`).join('')}`;
+}
+function startLive() {
+  clearInterval(liveTimer);
+  tickLive();
+  liveTimer = setInterval(tickLive, 1000);
+}
 
 /* =========================================================
    Telas
@@ -859,6 +1151,7 @@ function viewHoje() {
         <div class="kicker">${t('Faltam')}</div>
         <div class="big">${flipNum(left)}</div>
         <div class="sub">${t(left === 1 ? 'dia para a viagem' : 'dias para a viagem')}</div>
+        <div class="ticker" id="ticker"></div>
         <div class="route">Curitiba <span class="arrow">→</span> ${cities.map(esc).join(' <span class="arrow">→</span> ')} <span class="arrow">→</span> Curitiba</div>
         <div class="meta">
           <span class="pill">${fmtDayWeek(inicio)} – ${fmtDayWeek(fim)}</span>
@@ -866,6 +1159,7 @@ function viewHoje() {
           <span class="pill">${t('{n} cidades', { n: cities.length })}</span>
         </div>
       </section>
+      <section class="card live" id="live" hidden></section>
       ${buddyCard(dica, 'Dica do dia do copiloto')}
       <div class="section"><h2>${t('Primeiro dia')}</h2>
         <a class="card" href="#/dia/${inicio}">
@@ -880,7 +1174,7 @@ function viewHoje() {
           <h3>${plural(pending.length, '{n} tarefa pendente', '{n} tarefas pendentes')}</h3>
           <p class="small muted">${t('Próxima: {t}', { t: esc(d(pending[0].tarefa)) })}${pending[0].limite ? ` · ${t('até {d}', { d: fmtDay(pending[0].limite) })}` : ''}</p>
         </a></div>` : ''}`,
-      after: () => animateHoje(),
+      after: () => { startLive(); animateHoje(); },
     };
   }
   if (today > fim) {
@@ -891,15 +1185,15 @@ function viewHoje() {
       <div class="sub">${fmtDayWeek(inicio)} – ${fmtDayWeek(fim)} · ${t('{n} cidades', { n: cities.length })}</div></section>
       ${buddyCard(t('Que viagem! Agora é hora de relembrar tudo no diário. Eu quero ouvir cada história! 🐶'))}
       <div class="section"><a class="btn primary block" href="#/notas">${t('Ver o diário da viagem')}</a></div>`,
-      after: () => animateHoje(),
+      after: () => { startLive(); animateHoje(); },
     };
   }
   const day = T.dias.find((x) => x.data === today);
   const kicker = `<span class="flipline">${t('Dia {n} de {t}', { n: flipNum(day.n), t: flipNum(T.dias.length) })}</span>`;
   const bind = bindDayNote(day);
   return {
-    title: t('Hoje'), tab: 'hoje', html: sim + dayHero(day, kicker) + buddyCard(buddyLineForDay(day)) + dayBody(day),
-    after: () => { bind(); animateHoje(); },
+    title: t('Hoje'), tab: 'hoje', html: sim + dayHero(day, kicker) + '<section class="card live" id="live" hidden></section>' + buddyCard(buddyLineForDay(day)) + dayBody(day),
+    after: () => { bind(); startLive(); animateHoje(); },
   };
 }
 
@@ -1092,7 +1386,8 @@ function viewMais() {
         <div class="chips">${[['london', '🎡', cityName('Londres')], ['amsterdam', '🌷', cityName('Amsterdã')], ['paris', '🗼', 'Paris'], ['interlaken', '🏔️', 'Interlaken'],
           ['zurich', '⛵', cityName('Zurique')], ['takeoff', '✈️', t('Embarque')], ['woof', '🐶', t('Copiloto')], ['jingle', '🎄', t('Natal')], ['boom', '🎆', t('Fogos')]]
           .map(([k, i, n]) => `<button type="button" class="chip" data-play="${k}">${i} ${esc(n)}</button>`).join('')}</div>
-        <div class="small muted" style="margin-top:8px">${t('Os sons são criados pelo próprio app, sem internet.')} ${t('Dica: toque 5 vezes rápido no desenho do copiloto. 🤫')}</div>
+        <div class="small muted" style="margin-top:8px">${t('Os sons são criados pelo próprio app, sem internet.')} ${t('Dica: toque 5 vezes rápido no desenho do copiloto. 🤫')} ${t('Sacuda o celular e veja o que acontece. 📳')}</div>
+        ${needsMotionPermission() ? `<button class="btn block" type="button" id="motion" style="margin-top:10px">${t('📳 Ativar “sacudir” no iPhone')}</button>` : ''}
       </div>
     </div>
     <div class="section"><h2>${t('Prévia')}</h2>
@@ -1112,6 +1407,10 @@ function viewMais() {
         document.querySelectorAll('#view [data-som]').forEach((b) => b.classList.toggle('active', b === a));
         if (a.dataset.som === 'on') FX.play('chime');
       }));
+      const mo = $('#motion');
+      if (mo) mo.addEventListener('click', () => DeviceMotionEvent.requestPermission().then((r) => {
+        if (r === 'granted') { addEventListener('devicemotion', onMotion); mo.textContent = '📳 ✓'; FX.play('woof'); }
+      }).catch(() => {}));
       document.querySelectorAll('#view [data-play]').forEach((b) => b.addEventListener('click', () => {
         if (!FX.soundOn()) { toast(t('Som desligado')); return; }
         if (b.dataset.play === 'boom') FX.fireworks(3); else FX.play(b.dataset.play);
@@ -1411,6 +1710,7 @@ const ROUTES = {
 let lastTab = null;
 function render() {
   if (stopSnow) { stopSnow(); stopSnow = null; }
+  clearInterval(liveTimer); clearTimeout(idleTimer); idleTimer = null; clearTimeout(findTimer);
   const [name, arg] = location.hash.replace(/^#\/?/, '').split('/');
   if (name !== 'doc') docBack = location.hash || '#/hoje';
   const view = (ROUTES[name] || viewHoje)(arg);
