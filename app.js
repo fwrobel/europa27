@@ -167,6 +167,17 @@ const UI_EN = {
   'Voo internacional: cheguem ao aeroporto 3 h antes. Passaportes e ETA à mão! 🛂': 'International flight: get to the airport 3 h early. Passports and ETA handy! 🛂',
   'Psiu…': 'Psst…', 'Algo está prestes a decolar.': 'Something is about to take off.',
   'Aumente o volume, coloque o fone se quiser,': 'Turn up the volume, put on headphones if you like,', 'e toque para começar.': 'and tap to begin.',
+  'Agora': 'Now', 'Bom dia': 'Good morning', 'Boa tarde': 'Good afternoon', 'Boa noite': 'Good evening',
+  'Hora de descansar': 'Time to rest', 'Amanhã tem mais Europa!': 'More Europe tomorrow!',
+  'Check-out até {h}': 'Check-out by {h}', 'faltam {t}': '{t} left', 'em {t}': 'in {t}',
+  'Hoje tem trem: {r}': 'Train today: {r}', 'Confiram o horário no bilhete.': 'Check the time on the ticket.', '🎫 Ver bilhetes': '🎫 See tickets',
+  'até {h} · faltam {t}': 'until {h} · {t} left', 'Check-in a partir das {h}': 'Check-in from {h}', 'Check-in liberado ✅': 'Check-in open ✅',
+  '📍 Ir para o hotel': '📍 Go to the hotel', 'Próximo: {a}': 'Next: {a}', 'às {h} · em {t}': 'at {h} · in {t}', '🎟️ precisa de reserva': '🎟️ booking needed',
+  'Programação de hoje concluída!': "Today's plan is done!", 'Aproveitem a noite ✨': 'Enjoy the evening ✨', 'Dia livre': 'Free day',
+  'Explorem sem pressa e anotem as descobertas.': 'Explore slowly and note your discoveries.',
+  'Amanhã: check-out até {h}': 'Tomorrow: check-out by {h}', 'Deixem as malas quase prontas hoje à noite.': 'Get the bags almost ready tonight.',
+  'Amanhã: voo às {h}': 'Tomorrow: flight at {h}', 'Despertador cedo ⏰ e cheguem 3 h antes.': 'Early alarm ⏰ and get there 3 h early.',
+  'Amanhã: trem {r}': 'Tomorrow: train {r}', 'Amanhã começa às {h}': 'Tomorrow starts at {h}',
   'Começar': 'Begin', 'preparando a música…': 'getting the music ready…', 'sem som': 'no sound', 'pular abertura': 'skip intro', 'o copiloto': 'the copilot',
   'Falta {n} dia': '{n} day to go', 'Faltam {n} dias': '{n} days to go', 'Dia {n} de {total}': 'Day {n} of {total}',
   'Que viagem! ❤️': 'What a trip! ❤️', 'Boa viagem': 'Bon voyage', 'Aproveitem!': 'Enjoy!', 'Até a próxima!': 'Until next time!',
@@ -1292,10 +1303,94 @@ function tickLive() {
     ${pct != null ? `<div class="track"><div class="fill" style="width:${(pct * 100).toFixed(2)}%"></div><svg class="pplane" style="left:${(pct * 100).toFixed(2)}%" viewBox="-14 -11 28 22"><path d="${PLANE}"/></svg></div>` : ''}
     ${lines.map((l) => `<p class="small muted">${l}</p>`).join('')}`;
 }
+/* Card "Agora": o que está acontecendo e o que vem a seguir, pelo relógio do celular. */
+const hmMin = (s) => { const [h, m] = String(s).slice(0, 5).split(':').map(Number); return h * 60 + (m || 0); };
+const inMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
+function agoraItems(now) {
+  const today = todayISO();
+  const idx = T.dias.findIndex((x) => x.data === today);
+  if (idx < 0) return null;
+  const day = T.dias[idx], tom = T.dias[idx + 1];
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const items = [];
+  const acts = day.agenda.map((i) => T.agenda[i]).filter((a) => a.inicio).sort((a, b) => hmMin(a.inicio) - hmMin(b.inicio));
+  const endOf = (a) => hmMin(a.fim || a.inicio) + (a.fim ? 0 : 60);
+  const cur = acts.find((a) => hmMin(a.inicio) <= mins && mins < endOf(a));
+  const next = acts.find((a) => hmMin(a.inicio) > mins);
+  const go = (a) => (a.endereco ? mapsUrl(a.endereco + ', ' + (a.cidade || '')) : null);
+  const late = mins >= 23 * 60 || mins < 5 * 60;
+
+  // depois do check-in do dia, o trem já ficou para trás
+  const arrived = day.checkin != null && mins >= hmMin(T.estadias[day.checkin].checkin || '15:00');
+  if (late && !cur) items.push({ pr: 0, icon: '😴', title: t('Hora de descansar'), sub: t('Amanhã tem mais Europa!') });
+  if (day.checkout != null && day.checkout !== day.estadia) {
+    const st = T.estadias[day.checkout], co = hmMin(st.checkout || '11:00');
+    if (mins < co) items.push({ pr: co - mins <= 90 ? 1 : 3, icon: '🧳', tone: co - mins <= 60 ? 'warn' : '', title: t('Check-out até {h}', { h: st.checkout || '11:00' }),
+      sub: `${t('faltam {t}', { t: inMin(co - mins) })} · ${esc(st.hotel || cityName(st.cidade))}` });
+  }
+  day.transportes.map((i) => T.transportes[i]).filter((m) => !m.hora && !arrived && mins < 20 * 60).forEach((m) => items.push({
+    pr: 2, icon: '🚆', title: t('Hoje tem trem: {r}', { r: route(m.trecho) }), sub: t('Confiram o horário no bilhete.'), href: '#/reservas', label: t('🎫 Ver bilhetes'), internal: true }));
+  if (cur) {
+    const a0 = hmMin(cur.inicio), a1 = endOf(cur);
+    items.push({ pr: 0, icon: '▶️', tone: 'now', title: esc(d(cur.atividade)), pct: (mins - a0) / Math.max(1, a1 - a0),
+      sub: t('até {h} · faltam {t}', { h: cur.fim || '', t: inMin(a1 - mins) }), href: go(cur), label: t('📍 Como chegar') });
+  }
+  if (day.checkin != null) {
+    const st = T.estadias[day.checkin], ci = hmMin(st.checkin || '15:00');
+    const where = st.gps ? `${st.gps[0]},${st.gps[1]}` : [st.hotel, st.endereco, cityName(st.cidade)].filter(Boolean).join(', ');
+    if (mins < ci) items.push({ pr: 4, icon: '🏨', title: t('Check-in a partir das {h}', { h: st.checkin || '15:00' }),
+      sub: `${t('em {t}', { t: inMin(ci - mins) })} · ${esc(st.hotel || '')}` });
+    else if (mins < 22 * 60) items.push({ pr: 4, icon: '🏨', title: t('Check-in liberado ✅'), sub: esc(st.hotel || ''), href: mapsUrl(where), label: t('📍 Ir para o hotel') });
+  }
+  if (next && !late) {
+    items.push({ pr: 1, icon: '⏭️', title: t('Próximo: {a}', { a: esc(d(next.atividade)) }),
+      sub: `${t('às {h} · em {t}', { h: next.inicio, t: inMin(hmMin(next.inicio) - mins) })}${next.reservar === 'Sim' ? ' · ' + t('🎟️ precisa de reserva') : ''}`,
+      href: go(next), label: t('📍 Como chegar') });
+  }
+  if (!cur && !next && acts.length && !late) items.push({ pr: 1, icon: '🌙', title: t('Programação de hoje concluída!'), sub: t('Aproveitem a noite ✨') });
+  if (!acts.length && !items.length) items.push({ pr: 1, icon: '🗺️', title: t('Dia livre'), sub: t('Explorem sem pressa e anotem as descobertas.') });
+
+  if (tom && mins >= 18 * 60) {
+    if (tom.checkout != null && tom.checkout !== tom.estadia) {
+      const st = T.estadias[tom.checkout];
+      items.push({ pr: 5, icon: '🧳', title: t('Amanhã: check-out até {h}', { h: st.checkout || '11:00' }), sub: t('Deixem as malas quase prontas hoje à noite.') });
+    }
+    tom.transportes.map((i) => T.transportes[i]).forEach((m) => items.push(m.hora
+      ? { pr: 2, icon: '✈️', title: t('Amanhã: voo às {h}', { h: m.hora }), sub: t('Despertador cedo ⏰ e cheguem 3 h antes.') }
+      : { pr: 5, icon: '🚆', title: t('Amanhã: trem {r}', { r: route(m.trecho) }), sub: t('Confiram o horário no bilhete.') }));
+    const first = tom.agenda.map((i) => T.agenda[i]).filter((a) => a.inicio).sort((a, b) => hmMin(a.inicio) - hmMin(b.inicio))[0];
+    if (first) items.push({ pr: 6, icon: '🌅', title: t('Amanhã começa às {h}', { h: first.inicio }), sub: esc(d(first.atividade)) });
+  }
+  return items.map((it, i) => ({ ...it, i })).sort((a, b) => a.pr - b.pr || a.i - b.i).slice(0, 4);
+}
+let agoraKey = '';
+function tickAgora() {
+  const box = $('#agora');
+  if (!box) return;
+  const now = new Date(nowMs());
+  const key = `${todayISO()} ${now.getHours()}:${now.getMinutes()} ${LANG}`;
+  if (key === agoraKey) return;
+  agoraKey = key;
+  const items = agoraItems(now);
+  if (!items || !items.length) { box.hidden = true; return; }
+  const h = now.getHours();
+  const hello = h < 5 ? t('Boa noite') : h < 12 ? t('Bom dia') : h < 18 ? t('Boa tarde') : t('Boa noite');
+  const hhmm = `${String(h).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  box.hidden = false;
+  box.innerHTML = `<div class="kicker"><span>🕐 ${t('Agora')} · ${hhmm}</span><span>${hello}!</span></div>
+    ${items.map((it, i) => `<div class="ag${i === 0 ? ' first' : ''}${it.tone ? ' ' + it.tone : ''}">
+      <div class="ic">${it.icon}</div>
+      <div class="tx"><div class="tt">${it.title}</div><div class="sb">${it.sub || ''}</div>
+        ${it.pct != null ? `<div class="bar"><i style="width:${Math.round(Math.min(1, it.pct) * 100)}%"></i></div>` : ''}
+        ${it.href ? `<a class="lnk" href="${it.href}"${it.internal ? '' : ' target="_blank" rel="noopener"'}>${it.label}</a>` : ''}</div>
+    </div>`).join('')}`;
+}
+
 function startLive() {
   clearInterval(liveTimer);
-  tickLive();
-  liveTimer = setInterval(tickLive, 1000);
+  agoraKey = '';
+  tickLive(); tickAgora();
+  liveTimer = setInterval(() => { tickLive(); tickAgora(); }, 1000);
 }
 
 /* =========================================================
@@ -1360,7 +1455,7 @@ function viewHoje() {
   const kicker = `<span class="flipline">${t('Dia {n} de {t}', { n: flipNum(day.n), t: flipNum(T.dias.length) })}</span>`;
   const bind = bindDayNote(day);
   return {
-    title: t('Hoje'), tab: 'hoje', html: sim + dayHero(day, kicker) + '<section class="card live" id="live" hidden></section>' + buddyCard(buddyLineForDay(day)) + dayBody(day),
+    title: t('Hoje'), tab: 'hoje', html: sim + dayHero(day, kicker) + '<section class="card live" id="live" hidden></section><section class="card agora" id="agora" hidden></section>' + buddyCard(buddyLineForDay(day)) + dayBody(day),
     after: () => { bind(); startLive(); animateHoje(); },
   };
 }
