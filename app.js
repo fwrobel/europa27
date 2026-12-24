@@ -179,8 +179,11 @@ const UI_EN = {
   'Amanhã: voo às {h}': 'Tomorrow: flight at {h}', 'Despertador cedo ⏰ e cheguem 3 h antes.': 'Early alarm ⏰ and get there 3 h early.',
   'Amanhã: trem {r}': 'Tomorrow: train {r}', 'Amanhã começa às {h}': 'Tomorrow starts at {h}',
   'Conversor de moeda': 'Currency converter', 'Fechar': 'Close', 'Inverter': 'Swap', 'por pessoa': 'per person',
-  'Taxa da planilha: 1 {c} = {e} (cotação {q} + margem de câmbio de {m}%).': 'Spreadsheet rate: 1 {c} = {e} (quote {q} + {m}% exchange margin).',
-  'Libra, euro e franco para reais, sem internet': 'Pound, euro and franc to reais, offline',
+  'Cotação do momento, guardada para usar sem internet': 'Live rate, saved for offline use', 'Atualizar cotação': 'Refresh rate',
+  'Buscando a cotação do momento…': 'Getting the live rate…',
+  'Ainda sem a cotação do momento: valor aproximado da planilha. Abra com internet para atualizar.': 'No live rate yet: approximate spreadsheet value. Open with internet to update.',
+  'Sem internet: usando a última cotação salva.': 'Offline: using the last saved rate.',
+  'Cotação de {d} ({s}), atualizada em {a} às {h}.': 'Rate of {d} ({s}), updated on {a} at {h}.', '({n} dias atrás)': '({n} days ago)',
   'Começar': 'Begin', 'preparando a música…': 'getting the music ready…', 'sem som': 'no sound', 'pular abertura': 'skip intro', 'o copiloto': 'the copilot',
   'Falta {n} dia': '{n} day to go', 'Faltam {n} dias': '{n} days to go', 'Dia {n} de {total}': 'Day {n} of {total}',
   'Que viagem! ❤️': 'What a trip! ❤️', 'Boa viagem': 'Bon voyage', 'Aproveitem!': 'Enjoy!', 'Até a próxima!': 'Until next time!',
@@ -1320,10 +1323,65 @@ const money = (v, code) => {
   const n = v.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return code === 'CHF' ? `CHF ${n}` : `${CUR_SYM[code] || code} ${n}`;
 };
+/* Cotação do momento: baixada quando há internet e guardada no celular para usar offline. */
+const LIVE_FX_KEY = 'europa27-cambio-ao-vivo';
+const LIVE_CODES = ['EUR', 'GBP', 'CHF', 'USD'];
+const loadLiveFx = () => { try { return JSON.parse(localStorage.getItem(LIVE_FX_KEY)); } catch (e) { return null; } };
+let fxFetching = null;
+function refreshRates(force) {
+  const saved = loadLiveFx();
+  if (!force && saved && Date.now() - saved.at < 2 * 3600e3) return Promise.resolve(saved);
+  if (navigator.onLine === false) return Promise.resolve(saved);
+  if (fxFetching) return fxFetching;
+  const get = async (url) => {
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 7000);
+    try { const r = await fetch(url, { signal: ctl.signal, cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return await r.json(); }
+    finally { clearTimeout(tm); }
+  };
+  const ok = (rt) => rt && LIVE_CODES.every((c) => rt[c] > 0);
+  fxFetching = (async () => {
+    let rates = null, date = null, src = null;
+    try { // Banco Central Europeu (via frankfurter.dev)
+      const j = await get(`https://api.frankfurter.dev/v1/latest?base=BRL&symbols=${LIVE_CODES.join(',')}`);
+      if (ok(j.rates)) { rates = j.rates; date = j.date; src = 'BCE'; }
+    } catch (e) { /* tenta o outro */ }
+    if (!rates) {
+      try {
+        const j = await get('https://open.er-api.com/v6/latest/BRL');
+        if (j.result === 'success' && ok(j.rates)) { rates = j.rates; date = new Date(j.time_last_update_unix * 1000).toISOString().slice(0, 10); src = 'ExchangeRate-API'; }
+      } catch (e) { /* sem cotação nova */ }
+    }
+    if (!rates) return saved;
+    const out = { at: Date.now(), date, src, brl: {} };
+    LIVE_CODES.forEach((c) => { out.brl[c] = 1 / rates[c]; });
+    localStorage.setItem(LIVE_FX_KEY, JSON.stringify(out));
+    return out;
+  })().finally(() => { fxFetching = null; });
+  return fxFetching;
+}
+addEventListener('online', () => { if (T) refreshRates(); });
+// valor de 1 unidade da moeda em reais: cotação do momento; sem nenhuma ainda, a da planilha (aproximada)
+function brlPer(code, live) {
+  if (live && live.brl[code]) return live.brl[code];
+  const c = T.cambio.find((x) => x.moeda === code);
+  return c ? c.cotacao : 1;
+}
+function fxNote(live, code, busy) {
+  if (busy) return `⏳ ${t('Buscando a cotação do momento…')}`;
+  const one = `1 ${CUR_SYM[code]} = ${rate(brlPer(code, live))}`;
+  if (!live) return `⚠️ ${one} · ${t('Ainda sem a cotação do momento: valor aproximado da planilha. Abra com internet para atualizar.')}`;
+  const when = new Date(live.at);
+  const hhmm = `${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
+  const age = Math.floor((Date.now() - live.at) / 86400e3);
+  const off = navigator.onLine === false ? `📴 ${t('Sem internet: usando a última cotação salva.')} ` : '';
+  return `${off}${one} · ${t('Cotação de {d} ({s}), atualizada em {a} às {h}.', { d: fmtDay(live.date), s: live.src, a: fmtDay(isoOf(when)), h: hhmm })}${age >= 2 ? ' ' + t('({n} dias atrás)', { n: age }) : ''}`;
+}
+
 const convFab = () => `<button type="button" class="convfab" data-conv="" aria-label="${t('Conversor de moeda')}">💱</button>`;
 function openConverter(code) {
   if (document.querySelector('.conv')) return;
-  const rates = T.cambio.filter((c) => c.moeda !== 'BRL');
+  const rates = LIVE_CODES.map((moeda) => ({ moeda }));
+  let live = loadLiveFx(), busy = false;
   let cur = rates.some((c) => c.moeda === code) ? code : currencyOfToday();
   let toBRL = true;
   const el = document.createElement('div');
@@ -1341,10 +1399,11 @@ function openConverter(code) {
       </div>
       <div class="quick"></div>
       <p class="small muted note"></p>
+      <button type="button" class="refresh">↻ ${t('Atualizar cotação')}</button>
     </div>`;
   document.body.appendChild(el);
   const inp = el.querySelector('input');
-  const rateOf = () => rates.find((c) => c.moeda === cur);
+  const rateOf = () => ({ efetiva: brlPer(cur, live) });
   const render = () => {
     const r = rateOf();
     el.querySelectorAll('.curs button').forEach((b) => b.classList.toggle('on', b.dataset.c === cur));
@@ -1356,8 +1415,13 @@ function openConverter(code) {
     el.querySelector('.pp').textContent = v && T.viagem.viajantes > 1 ? `${t('por pessoa')}: ${money(out / T.viagem.viajantes, to)}` : '';
     const steps = toBRL ? [1, 5, 10, 20, 50, 100] : [10, 50, 100, 200, 500, 1000];
     el.querySelector('.quick').innerHTML = steps.map((q) => `<button type="button" data-q="${q}"><b>${money(q, from).replace(/[.,]00$/, '')}</b><span>${money(toBRL ? q * r.efetiva : q / r.efetiva, to)}</span></button>`).join('');
-    el.querySelector('.note').textContent = t('Taxa da planilha: 1 {c} = {e} (cotação {q} + margem de câmbio de {m}%).', {
-      c: CUR_SYM[cur], e: rate(r.efetiva), q: rate(r.cotacao), m: Math.round((T.viagem.margemCambio || 0) * 100) });
+    el.querySelector('.note').textContent = fxNote(live, cur, busy);
+    el.querySelector('.refresh').hidden = navigator.onLine === false;
+  };
+  const update = (force) => {
+    busy = !live || force;
+    render();
+    refreshRates(force).then((r) => { live = r || live; busy = false; if (el.isConnected) render(); });
   };
   const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
@@ -1368,6 +1432,7 @@ function openConverter(code) {
     if (c) { cur = c.dataset.c; FX.play('tap'); render(); return; }
     const q = e.target.closest('[data-q]');
     if (q) { inp.value = q.dataset.q; FX.play('tap'); render(); return; }
+    if (e.target.closest('.refresh')) { FX.play('tap'); update(true); return; }
     if (e.target.closest('.swap')) {
       const v = numIn(inp.value), r = rateOf().efetiva;
       toBRL = !toBRL;
@@ -1377,7 +1442,7 @@ function openConverter(code) {
   });
   inp.addEventListener('input', render);
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
-  render();
+  update(false);
   setTimeout(() => inp.focus({ preventScroll: true }), 250);
 }
 document.addEventListener('click', (e) => {
@@ -1722,7 +1787,7 @@ function viewMais() {
       ${link('#/orcamento', '💰', 'Orçamento', 'Planejado por categoria e por cidade, câmbio')}
       ${link('#/checklist', '✅', 'Checklist', 'Tarefas antes da viagem')}
       ${link('#/uteis', '🆘', 'Informações úteis', 'Emergência, fuso horário, tomadas')}
-      ${link('#', '💱', 'Conversor de moeda', 'Libra, euro e franco para reais, sem internet').replace('<a class="row"', '<a class="row" data-conv=""')}
+      ${link('#', '💱', 'Conversor de moeda', 'Cotação do momento, guardada para usar sem internet').replace('<a class="row"', '<a class="row" data-conv=""')}
       ${link('#/documentos', '📄', 'Documentos', 'Reservas, passagens e ETA')}
       ${link('#/passaporte', '🛂', 'Passaporte de carimbos', 'Os carimbos de cada cidade da viagem')}
     </div>
@@ -2197,6 +2262,7 @@ unlock().then((data) => {
   window.addEventListener('focus', refreshIfDayChanged);
   setInterval(refreshIfDayChanged, 60 * 1000);
   prefetchDocs();
+  refreshRates();
 }).catch((e) => {
   $('#view').innerHTML = `<div class="card empty">${esc(e.message)}</div>`;
 });

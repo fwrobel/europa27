@@ -761,3 +761,4 @@ select {
 .conv .quick b { font-size: 14px; }
 .conv .quick span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .conv .note { margin: 8px 0 0; }
+.conv .refresh { margin-top: 8px; border: 0; background: none; color: var(--terra); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 4px 0; }
