@@ -614,12 +614,18 @@ const FX = (() => {
   };
   const SCENE_KEY = { londres: 'london', london: 'london', amsterda: 'amsterdam', amsterdam: 'amsterdam', paris: 'paris', interlaken: 'interlaken', zurique: 'zurich', zurich: 'zurich' };
   const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  // tema Neon Sunset: sol listrado, grade retrô e palmeiras (só aparecem com o tema ligado)
+  const palm = (x0, h, flip) => `<g transform="translate(${x0},90) scale(${flip ? -1 : 1},1)">
+    <path d="M0,0 C2,-${h * 0.35} 4,-${h * 0.7} 9,-${h}" stroke-width="3.2" fill="none"/>
+    <g transform="translate(9,-${h})">${[-150, -115, -70, -30, 10, 40].map((r, i) => `<path d="M0,0 Q${12 + i},-6 ${24 - (i % 2) * 4},2 Q12,-1 0,0" transform="rotate(${r})"/>`).join('')}</g></g>`;
+  const NEON = `<div class="nsun"></div><div class="ngrid"></div>
+    <svg class="npalms" viewBox="0 0 360 90" preserveAspectRatio="xMidYMax slice">${palm(14, 70, false)}${palm(40, 52, false)}${palm(346, 74, true)}${palm(322, 50, true)}</svg>`;
   const sceneKey = (city) => SCENE_KEY[plain(city)] || 'home';
   function scene(kind) {
     const tod = timeOfDay();
     const weather = kind === 'london' ? `<div class="rain">${DROPS}</div>`
       : (kind === 'interlaken' || kind === 'zurich') && tod !== 'day' ? `<div class="snowfall">${FLAKES}</div>` : '';
-    return `<div class="scene sky-${tod} scene-${kind}" aria-hidden="true">${sky(tod)}${weather}
+    return `<div class="scene sky-${tod} scene-${kind}" aria-hidden="true">${NEON}${sky(tod)}${weather}
       <svg class="skyline" viewBox="0 0 360 90" preserveAspectRatio="xMidYMax meet">${(SKYLINE[kind] || SKYLINE.home)()}</svg></div>`;
   }
 

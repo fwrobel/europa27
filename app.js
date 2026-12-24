@@ -5,6 +5,14 @@ const NOTES_KEY = 'europa27-notas-v1';
 const SIM_KEY = 'europa27-simular-dia';
 const KEY_KEY = 'europa27-chave-v1';
 const LANG_KEY = 'europa27-idioma';
+const THEME_KEY = 'europa27-tema';
+function applyTheme(th) {
+  const neon = th === 'neon';
+  if (neon) document.documentElement.dataset.theme = 'neon'; else delete document.documentElement.dataset.theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', neon ? '#12061f' : '#16324f');
+}
+applyTheme(localStorage.getItem(THEME_KEY));
 const DOCS_CACHE = 'europa27-docs';
 let KEY = null; // chave AES, guardada depois de desbloquear (para abrir os PDFs)
 
@@ -189,6 +197,7 @@ const UI_EN = {
   'Sem um bom horário para ligar nas próximas horas.': 'No good time to call in the next hours.',
   'Bom momento para ligar!': 'Good time to call!', 'até {h} (aí)': 'until {h} (your time)', 'em {c}: {h}': 'in {c}: {h}',
   'Melhor hora para ligar': 'Best time to call', '(aí)': '(your time)', '{a}–{b} em {c}': '{a}–{b} in {c}',
+  'Tema': 'Theme', 'Clássico': 'Classic', 'O tema fica salvo só neste celular. O Clássico é o padrão.': 'The theme is saved on this phone only. Classic is the default.',
   'Começar': 'Begin', 'preparando a música…': 'getting the music ready…', 'sem som': 'no sound', 'pular abertura': 'skip intro', 'o copiloto': 'the copilot',
   'Falta {n} dia': '{n} day to go', 'Faltam {n} dias': '{n} days to go', 'Dia {n} de {total}': 'Day {n} of {total}',
   'Que viagem! ❤️': 'What a trip! ❤️', 'Boa viagem': 'Bon voyage', 'Aproveitem!': 'Enjoy!', 'Até a próxima!': 'Until next time!',
@@ -1897,6 +1906,10 @@ function viewMais() {
       ${link('#/documentos', '📄', 'Documentos', 'Reservas, passagens e ETA')}
       ${link('#/passaporte', '🛂', 'Passaporte de carimbos', 'Os carimbos de cada cidade da viagem')}
     </div>
+    <div class="section"><h2>${t('Tema')}</h2>
+      <nav class="seg"><a href="#" data-tema="classico" class="${localStorage.getItem(THEME_KEY) === 'neon' ? '' : 'active'}">🗺️ ${t('Clássico')}</a><a href="#" data-tema="neon" class="${localStorage.getItem(THEME_KEY) === 'neon' ? 'active' : ''}">🌴 Neon Sunset</a></nav>
+      <div class="small muted" style="margin:8px 4px 0">${t('O tema fica salvo só neste celular. O Clássico é o padrão.')}</div>
+    </div>
     <div class="section"><h2>${t('Som e efeitos')}</h2>
       <nav class="seg"><a href="#" data-som="on" class="${FX.soundOn() ? 'active' : ''}">🔊 ${t('Som ligado')}</a><a href="#" data-som="off" class="${FX.soundOn() ? '' : 'active'}">🔇 ${t('Som desligado')}</a></nav>
       <div class="card" style="margin-top:10px">
@@ -1919,6 +1932,17 @@ function viewMais() {
     after: () => {
       bindLangSwitch();
       $('#forget').addEventListener('click', forgetKey);
+      document.querySelectorAll('#view [data-tema]').forEach((a) => a.addEventListener('click', (e) => {
+        e.preventDefault();
+        const th = a.dataset.tema;
+        if (th === 'neon') localStorage.setItem(THEME_KEY, 'neon'); else localStorage.removeItem(THEME_KEY);
+        document.documentElement.classList.add('theme-swap');
+        applyTheme(th);
+        setTimeout(() => document.documentElement.classList.remove('theme-swap'), 700);
+        document.querySelectorAll('#view [data-tema]').forEach((b) => b.classList.toggle('active', b === a));
+        FX.play(th === 'neon' ? 'sparkle' : 'chime');
+        if (th === 'neon') FX.burst({ emoji: ['🌴', '✨', '💜', '🩵'], count: 26 });
+      }));
       document.querySelectorAll('#view [data-som]').forEach((a) => a.addEventListener('click', (e) => {
         e.preventDefault();
         FX.setSound(a.dataset.som === 'on');
