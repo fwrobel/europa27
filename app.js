@@ -566,32 +566,58 @@ function playIntro() {
   const groups = el.querySelectorAll('.city');
   trail.style.strokeDasharray = L;
   trail.style.strokeDashoffset = L;
-  const DUR = 3000;
   const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
+  /* Música da abertura (trecho criptografado, como os PDFs). Se o celular ainda não liberou o som,
+     ela começa no primeiro toque na tela durante a abertura. */
+  const MUSIC_LEN = 9000;
+  const musicBuf = T.intro && FX.soundOn()
+    ? docBytes(T.intro.id).then((b) => FX.decode(b)).catch(() => null) : Promise.resolve(null);
+  let music = null, musicAt = 0, buf = null;
+  const sfx = (name, ...args) => { if (!music) FX.play(name, ...args); };
+
   return new Promise((resolve) => {
-    let start = null, finished = false;
-    const finish = () => {
+    let start = null, finished = false, endTimer = null, DUR = 3000;
+    const finish = (fast) => {
       if (finished) return;
       finished = true;
+      clearTimeout(endTimer);
+      if (music) music.stop(fast === true ? 0.6 : 1.6);
       el.classList.add('out');
       setTimeout(() => { el.remove(); resolve(); }, 450);
     };
-    el.querySelector('.skip').addEventListener('click', finish);
+    const endAt = (ms) => { clearTimeout(endTimer); endTimer = setTimeout(finish, ms); };
+    const startMusic = () => {
+      if (music || finished || !buf || !FX.ready()) return;
+      music = FX.playBuffer(buf, 0.5);
+      if (!music) return;
+      musicAt = performance.now();
+      endAt(MUSIC_LEN - 800); // fecha com fade de 1,6 s, antes do trecho acabar
+      label();
+    };
+    el.querySelector('.skip').addEventListener('click', () => finish(true));
     const snd = el.querySelector('.snd');
-    const label = () => { snd.textContent = !FX.soundOn() ? '🔇' : FX.ready() ? '🔊' : `🔈 ${t('Ativar som')}`; };
+    const label = () => { snd.textContent = !FX.soundOn() ? '🔇' : FX.ready() ? (music ? '🎵' : '🔊') : `🔈 ${t('Ativar som')}`; };
     label();
     snd.addEventListener('click', () => {
-      if (FX.soundOn() && !FX.ready()) FX.play('whoosh'); // o toque libera o som
-      else FX.setSound(!FX.soundOn());
-      setTimeout(label, 60);
+      if (FX.soundOn() && !FX.ready()) FX.resume().then(() => { startMusic(); if (!music) FX.play('whoosh'); label(); });
+      else {
+        FX.setSound(!FX.soundOn());
+        if (!FX.soundOn() && music) { music.stop(0.3); music = null; endAt(1200); }
+        else if (FX.soundOn()) FX.resume().then(startMusic);
+      }
+      setTimeout(label, 80);
+    });
+    el.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.skip, .snd')) return;
+      FX.resume().then(() => { startMusic(); label(); });
     });
     let flying = false;
     const step = (ts) => {
       if (finished) return;
       if (start == null) start = ts + 500; // meio segundo só com o título
       const p = Math.max(0, Math.min(1, (ts - start) / DUR));
-      if (p > 0 && !flying) { flying = true; FX.play('whoosh'); }
+      if (p > 0 && !flying) { flying = true; sfx('whoosh'); }
       const len = ease(p) * L;
       trail.style.strokeDashoffset = L - len;
       const at = trail.getPointAtLength(len);
@@ -599,13 +625,25 @@ function playIntro() {
       plane.setAttribute('transform', `translate(${at.x},${at.y}) rotate(${Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI})`);
       marks.forEach((m, i) => {
         const g = groups[(i + 1) % groups.length];
-        if (len >= m - 0.5 && !g.classList.contains('on')) { g.classList.add('on'); FX.play('ping', i); }
+        if (len >= m - 0.5 && !g.classList.contains('on')) { g.classList.add('on'); sfx('ping', i); }
       });
       if (p < 1) requestAnimationFrame(step);
-      else if (!el.dataset.end) { el.dataset.end = '1'; FX.play('chime'); setTimeout(finish, 900); }
+      else if (!el.dataset.end) {
+        el.dataset.end = '1';
+        sfx('chime');
+        // com música, a abertura espera o trecho terminar (com fade); sem música, fecha logo
+        if (!music) endAt(900);
+      }
     };
-    requestAnimationFrame(step);
-    setTimeout(finish, 7000); // segurança, caso o celular pause a animação
+    endAt(7000); // segurança, caso o celular pause a animação
+    // espera a música carregar (no máximo 0,8 s) para o avião voar no ritmo dela
+    Promise.race([musicBuf, new Promise((r) => setTimeout(() => r(null), 800))]).then((b) => {
+      buf = b;
+      musicBuf.then((late) => { buf = buf || late; });
+      startMusic();
+      if (music) DUR = 6200;
+      requestAnimationFrame(step);
+    });
   });
 }
 
@@ -1591,6 +1629,7 @@ async function prefetchDocs() {
   try {
     const cache = await caches.open(DOCS_CACHE);
     const wanted = new Set(allDocs().map((x) => docUrl(x.doc.id)));
+    if (T.intro) wanted.add(docUrl(T.intro.id));
     for (const req of await cache.keys()) if (!wanted.has(req.url)) await cache.delete(req);
     for (const url of wanted) {
       if (await cache.match(url)) continue;

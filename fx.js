@@ -200,6 +200,43 @@ const FX = (() => {
     // dentro de um toque, liberar e já tocar; fora de um toque, não fica pendurado para tocar depois
     else if (navigator.userActivation && navigator.userActivation.isActive) c.resume().then(run).catch(() => {});
   }
+  /* Música (arquivo de áudio já decifrado): decodifica e toca com fade de entrada e de saída. */
+  function resume() {
+    if (!soundOn()) return Promise.resolve();
+    const c = ensure();
+    return c && c.state !== 'running' ? c.resume().catch(() => {}) : Promise.resolve();
+  }
+  function decode(bytes) {
+    const c = ensure();
+    if (!c) return Promise.resolve(null);
+    const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    return new Promise((res) => {
+      const p = c.decodeAudioData(ab, res, () => res(null)); // forma antiga (Safari) e nova
+      if (p && p.then) p.then(res, () => res(null));
+    });
+  }
+  function playBuffer(buf, fadeIn = 0.4) {
+    if (!buf || !ready()) return null;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.85, now + fadeIn);
+    src.connect(g); g.connect(ctx.destination);
+    src.start(now);
+    let stopped = false;
+    return {
+      stop(fade = 1.5) {
+        if (stopped) return;
+        stopped = true;
+        const t0 = ctx.currentTime;
+        g.gain.cancelScheduledValues(t0);
+        g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + fade);
+        src.stop(t0 + fade + 0.05);
+      },
+    };
+  }
   function setSound(on) {
     localStorage.setItem(PREF, on ? 'on' : 'off');
     if (on) unlock();
@@ -491,5 +528,5 @@ const FX = (() => {
       <svg class="skyline" viewBox="0 0 360 90" preserveAspectRatio="xMidYMax meet">${(SKYLINE[kind] || SKYLINE.home)()}</svg></div>`;
   }
 
-  return { play, soundOn, setSound, ready, buzz, burst, burstAt, rain, snow, fireworks, paws, dogRun, scene, sceneKey, timeOfDay, calm };
+  return { play, soundOn, setSound, ready, resume, decode, playBuffer, buzz, burst, burstAt, rain, snow, fireworks, paws, dogRun, scene, sceneKey, timeOfDay, calm };
 })();
