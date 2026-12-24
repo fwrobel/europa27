@@ -111,7 +111,10 @@ const UI_EN = {
   'Moedas': 'Currencies', 'Seguro viagem e contatos': 'Travel insurance and contacts',
   'A preencher: seguradora, nº da apólice e telefone de assistência 24h; consulados do Brasil nas cidades do roteiro.': 'To be filled in: insurer, policy number and 24h assistance phone; Brazilian consulates in the cities on the trip.',
   // documentos
-  '📄 PDF': '📄 PDF', 'Conexões': 'Flights', 'Bilhetes': 'Ticket numbers', 'E-mail do check-in': 'Check-in e-mail',
+  '📄 PDF': '📄 PDF', 'Entrada no Reino Unido (ETA)': 'UK entry (ETA)',
+  'nº {r}': 'no. {r}', 'válido até {d}': 'valid until {d}', 'passaporte final {p}': 'passport ending {p}',
+  'Não precisa imprimir: basta o passaporte cadastrado.': 'No need to print it: the registered passport is enough.',
+  'Reservas, passagens e ETA': 'Bookings, tickets and ETA', 'Conexões': 'Flights', 'Bilhetes': 'Ticket numbers', 'E-mail do check-in': 'Check-in e-mail',
   'operado por {x}': 'operated by {x}', 'assento no check-in': 'seat at check-in', 'Comprovante {n}': 'Receipt {n}',
   '⇪ Compartilhar / salvar': '⇪ Share / save', 'Abrindo…': 'Opening…', 'Reserva (PDF)': 'Booking (PDF)', 'Abrindo o PDF…': 'Opening the PDF…',
   'Não foi possível abrir o PDF.': "Couldn't open the PDF.",
@@ -708,7 +711,7 @@ function viewMais() {
       ${link('#/orcamento', '💰', 'Orçamento', 'Planejado por categoria e por cidade, câmbio')}
       ${link('#/checklist', '✅', 'Checklist', 'Tarefas antes da viagem')}
       ${link('#/uteis', '🆘', 'Informações úteis', 'Emergência, fuso horário, tomadas')}
-      ${link('#/documentos', '📄', 'Documentos', 'Passagens, ingressos e seguro')}
+      ${link('#/documentos', '📄', 'Documentos', 'Reservas, passagens e ETA')}
     </div>
     <div class="section"><h2>${t('Prévia')}</h2>
       <div class="card">
@@ -830,12 +833,15 @@ function allDocs() {
   const out = [];
   T.estadias.forEach((st) => (st.pdfs || []).forEach((doc) => out.push({ doc, kind: 'estadia', item: st })));
   T.transportes.forEach((m) => (m.pdfs || []).forEach((doc) => out.push({ doc, kind: 'transporte', item: m })));
+  (T.eta || []).forEach((e) => (e.pdfs || []).forEach((doc) => out.push({ doc, kind: 'eta', item: e })));
   return out;
 }
 const findDoc = (id) => allDocs().find((x) => x.doc.id === id);
 const docTitle = (x) => x.kind === 'estadia'
   ? (x.item.hotel || t('Hospedagem em {c}', { c: cityName(x.item.cidade) }))
-  : `${route(x.item.trecho)} · ${docLabel(x.doc)}`;
+  : x.kind === 'eta' ? `ETA · ${x.item.pessoa}`
+    : `${route(x.item.trecho)} · ${docLabel(x.doc)}`;
+const fmtFullDate = (iso) => `${fmtDay(iso)} ${iso.slice(0, 4)}`;
 
 function viewDocumentos() {
   const docs = allDocs();
@@ -851,7 +857,11 @@ function viewDocumentos() {
   }
   const group = (kind, label) => {
     const rows = docs.filter((x) => x.kind === kind).map((x) => {
-      const when = kind === 'estadia' ? `${cityName(x.item.cidade)} · ${fmtDay(x.item.chegada)} – ${fmtDay(x.item.saida)}` : fmtDayWeek(x.item.data);
+      const e = x.item;
+      const when = kind === 'estadia' ? `${cityName(e.cidade)} · ${fmtDay(e.chegada)} – ${fmtDay(e.saida)}`
+        : kind === 'eta' ? [e.referencia && t('nº {r}', { r: e.referencia }), e.validade && t('válido até {d}', { d: fmtFullDate(e.validade) }),
+          e.passaporteFinal && t('passaporte final {p}', { p: e.passaporteFinal })].filter(Boolean).join(' · ')
+          : fmtDayWeek(e.data);
       return `<a class="row" href="#/doc/${x.doc.id}"><div class="date" style="font-size:22px">📄</div>
         <div class="body"><div class="t">${esc(docTitle(x))}</div><div class="s">${esc(when)}</div></div><div class="chev">›</div></a>`;
     }).join('');
@@ -860,7 +870,9 @@ function viewDocumentos() {
   return {
     title: t('Documentos'), tab: 'mais', back: '#/mais',
     html: `<p class="small muted" style="margin-top:0">🔒 ${t('Disponíveis sem internet neste celular.')}</p>
-      ${group('estadia', 'Hospedagens')}${group('transporte', 'Transportes')}`,
+      ${group('eta', 'Entrada no Reino Unido (ETA)')}
+      ${docs.some((x) => x.kind === 'eta') ? `<p class="small muted">${t('Não precisa imprimir: basta o passaporte cadastrado.')}</p>` : ''}
+      ${group('transporte', 'Transportes')}${group('estadia', 'Hospedagens')}`,
   };
 }
 
@@ -907,6 +919,7 @@ async function loadPdfJs() {
 
 let docBack = '#/reservas';
 const isImage = (doc) => (doc.tipo || '').startsWith('image/');
+const isPdf = (doc) => !doc.tipo || doc.tipo === 'application/pdf';
 function viewDoc(id) {
   const x = findDoc(id);
   if (!x) return viewDocumentos();
@@ -914,9 +927,9 @@ function viewDoc(id) {
     title: docTitle(x), tab: x.kind === 'estadia' ? 'reservas' : 'reservas', back: docBack,
     html: `
     <div class="actions" style="margin-top:0">
-      <button class="btn" type="button" id="sharepdf" disabled>${t(isImage(x.doc) ? '⇪ Compartilhar / salvar' : '⇪ Compartilhar / salvar PDF')}</button>
+      <button class="btn" type="button" id="sharepdf" disabled>${t(isPdf(x.doc) ? '⇪ Compartilhar / salvar PDF' : '⇪ Compartilhar / salvar')}</button>
     </div>
-    <p class="small muted" id="pdfinfo">${t(isImage(x.doc) ? 'Abrindo…' : 'Abrindo o PDF…')}</p>
+    <p class="small muted" id="pdfinfo">${t(isPdf(x.doc) ? 'Abrindo o PDF…' : 'Abrindo…')}</p>
     <div id="pdfbox" class="pdfbox"></div>`,
     after: () => { renderPdf(x.doc); },
   };
@@ -930,6 +943,16 @@ async function renderPdf(doc) {
     if (share) {
       share.disabled = false;
       share.addEventListener('click', () => sharePdf(bytes, doc.nome, doc.tipo));
+    }
+    if ((doc.tipo || '').startsWith('text/')) {
+      const text = new TextDecoder().decode(bytes);
+      const div = document.createElement('div');
+      div.className = 'card emailtext';
+      div.innerHTML = esc(text).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+      if (!box.isConnected) return;
+      box.appendChild(div);
+      $('#pdfinfo').textContent = doc.nome;
+      return;
     }
     if (isImage(doc)) {
       const img = document.createElement('img');

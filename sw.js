@@ -1,7 +1,7 @@
 /* Service worker: guarda o app no celular para funcionar sem internet.
    Estratégia: tenta a rede (até 2,5 s) para pegar atualizações; sem rede, usa a cópia guardada.
    Respostas suspeitas (redirecionamentos, páginas de login de wi-fi) não substituem a cópia boa. */
-const CACHE = 'europa27-v7';
+const CACHE = 'europa27-v8';
 const DOCS_CACHE = 'europa27-docs'; // PDFs criptografados: o próprio app guarda e apaga
 const FILES = [
   './', './index.html', './styles.css', './app.js', './data.enc.js', './manifest.webmanifest',
