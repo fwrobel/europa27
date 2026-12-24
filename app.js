@@ -133,6 +133,24 @@ const UI_EN = {
   'Pular': 'Skip', 'Boa viagem!': 'Have a great trip!', 'Vamos lá!': "Let's go!",
   'Hoje começa a Europa 2027! Passaporte na mão e coração cheio. 🐾': 'Europe 2027 starts today! Passport in hand and heart full. 🐾',
   'Bem-vindos a {c}!': 'Welcome to {c}!', 'Primeiro dia em {c}. Aproveitem cada minuto!': 'First day in {c}. Enjoy every minute!',
+  'Feliz Natal!': 'Merry Christmas!', 'No próximo Natal vocês já vão ter histórias da Europa pra contar. 🎁': 'By next Christmas you will have stories from Europe to tell. 🎁',
+  'Último dia do ano!': 'Last day of the year!', 'O próximo ano é o da Europa. Que venha 2027! ✨': 'Next year is the Europe year. Bring on 2027! ✨',
+  'Feliz Ano Novo!': 'Happy New Year!', '2027 chegou: o ano da Europa começou! ✨': '2027 is here: the Europe year has begun! ✨',
+  'Amanhã é o grande dia!': 'Tomorrow is the big day!', 'Faltam {n} dias!': '{n} days to go!',
+  'Malas prontas? Passaportes na bolsa? Amanhã tem Europa! ✈️': 'Bags packed? Passports handy? Europe is tomorrow! ✈️',
+  'A contagem regressiva está andando. Europa logo ali! 🌍': 'The countdown is moving. Europe is just around the corner! 🌍',
+  'Feliz Páscoa em {c}!': 'Happy Easter in {c}!', 'Hoje vale procurar ovo de chocolate pela cidade! 🍫': 'A good day to hunt for chocolate eggs around town! 🍫',
+  'Que viagem! Agora é hora de matar a saudade de casa… e do copiloto. 🐶': 'What a trip! Time to enjoy home again… and the copilot. 🐶',
+  'Ver passaporte': 'See passport', 'Passaporte': 'Passport', 'Passaporte de carimbos': 'Stamp passport',
+  'Os carimbos de cada cidade da viagem': 'A stamp for every city on the trip', 'PASSAPORTE DE VIAGEM': 'TRAVEL PASSPORT',
+  'Titulares': 'Holders', 'Copiloto': 'Copilot', 'Validade': 'Valid', 'Carimbos': 'Stamps', 'Embarque': 'Departure',
+  'De volta pra casa': 'Back home', 'em {n} dias': 'in {n} days', 'amanhã': 'tomorrow', 'Viajantes': 'Travelers',
+  'Os carimbos aparecem sozinhos no dia em que vocês chegam em cada cidade.': 'Stamps appear on their own on the day you arrive in each city.',
+  'Decolagem em {n} dias': 'Takeoff in {n} days', 'Som e efeitos': 'Sound & effects', 'Som ligado': 'Sound on', 'Som desligado': 'Sound off',
+  'Toque para ouvir os sons da viagem:': 'Tap to hear the trip sounds:', 'Ativar som': 'Turn on sound',
+  'Os sons são criados pelo próprio app, sem internet.': 'All sounds are made by the app itself, offline.',
+  'Você achou o segredo do copiloto! 🐾': "You found the copilot's secret! 🐾", 'Fogos': 'Fireworks', 'Natal': 'Christmas',
+  'Dica: toque 5 vezes rápido no desenho do copiloto. 🤫': 'Tip: tap the copilot drawing 5 times fast. 🤫',
 };
 
 function t(s, vars) {
@@ -395,7 +413,7 @@ function activityCard(a) {
 function dayHero(day, kicker) {
   const stay = day.estadia != null ? T.estadias[day.estadia] : null;
   return `
-  <section class="hero">
+  <section class="hero">${FX.scene(stay ? FX.sceneKey(stay.cidade) : 'transit')}
     <div class="kicker">${kicker || t('Dia {n} de {t}', { n: day.n, t: T.dias.length })}</div>
     <h2>${esc(route(day.titulo))}</h2>
     <div class="sub">${fmtDayWeek(day.data)}${stay ? ` · ${esc(d(stay.pais))}` : ''}</div>
@@ -483,7 +501,7 @@ function buddyLineForDay(day) {
    Quem liga "reduzir movimento" no celular vê o app sem animação.
    ========================================================= */
 const FESTA_KEY = 'europa27-festa';
-const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const calm = FX.calm;
 const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const MAP_POS = { curitiba: [70, 400], londres: [168, 112], amsterda: [246, 84], amsterdam: [246, 84], paris: [196, 176], interlaken: [258, 262], zurique: [300, 210] };
 const MAP_LABEL = { curitiba: [0, 26, 'middle'], londres: [-12, 5, 'end'], amsterda: [12, 5, 'start'], amsterdam: [12, 5, 'start'], paris: [-12, 5, 'end'], interlaken: [-12, 20, 'end'], zurique: [12, 5, 'start'] };
@@ -522,6 +540,7 @@ function playIntro() {
     <div class="sub">${fmtDay(T.viagem.inicio)} – ${fmtDay(T.viagem.fim)}</div>
     <svg viewBox="10 50 360 400"><path class="ghost" d="${path}"/><path class="trail" d="${path}"/><path class="measure" d=""/>
       ${cities}<path class="plane" d="${PLANE}" transform="translate(${MAP_POS.curitiba})"/></svg>
+    <button type="button" class="snd"></button>
     <button type="button" class="skip">${t('Pular')} ›</button>`;
   document.body.appendChild(el);
 
@@ -543,10 +562,20 @@ function playIntro() {
       setTimeout(() => { el.remove(); resolve(); }, 450);
     };
     el.querySelector('.skip').addEventListener('click', finish);
+    const snd = el.querySelector('.snd');
+    const label = () => { snd.textContent = !FX.soundOn() ? '🔇' : FX.ready() ? '🔊' : `🔈 ${t('Ativar som')}`; };
+    label();
+    snd.addEventListener('click', () => {
+      if (FX.soundOn() && !FX.ready()) FX.play('whoosh'); // o toque libera o som
+      else FX.setSound(!FX.soundOn());
+      setTimeout(label, 60);
+    });
+    let flying = false;
     const step = (ts) => {
       if (finished) return;
       if (start == null) start = ts + 500; // meio segundo só com o título
       const p = Math.max(0, Math.min(1, (ts - start) / DUR));
+      if (p > 0 && !flying) { flying = true; FX.play('whoosh'); }
       const len = ease(p) * L;
       trail.style.strokeDashoffset = L - len;
       const at = trail.getPointAtLength(len);
@@ -554,9 +583,10 @@ function playIntro() {
       plane.setAttribute('transform', `translate(${at.x},${at.y}) rotate(${Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI})`);
       marks.forEach((m, i) => {
         const g = groups[(i + 1) % groups.length];
-        if (len >= m - 0.5 && !g.classList.contains('on')) g.classList.add('on');
+        if (len >= m - 0.5 && !g.classList.contains('on')) { g.classList.add('on'); FX.play('ping', i); }
       });
-      if (p < 1) requestAnimationFrame(step); else setTimeout(finish, 900);
+      if (p < 1) requestAnimationFrame(step);
+      else if (!el.dataset.end) { el.dataset.end = '1'; FX.play('chime'); setTimeout(finish, 900); }
     };
     requestAnimationFrame(step);
     setTimeout(finish, 7000); // segurança, caso o celular pause a animação
@@ -566,6 +596,11 @@ function playIntro() {
 /* Placar de aeroporto: os números giram e param no valor certo. */
 const flipNum = (n) => `<span class="flipboard" role="img" aria-label="${n}">${String(n).split('')
   .map((c) => `<span class="flip" aria-hidden="true">${c}</span>`).join('')}</span>`;
+let lastClack = 0;
+function clack() {
+  const now = performance.now();
+  if (now - lastClack > 45) { lastClack = now; FX.play('clack'); }
+}
 function runFlips(root) {
   root.querySelectorAll('.flip').forEach((cell, i) => {
     const final = cell.textContent;
@@ -577,13 +612,14 @@ function runFlips(root) {
       cell.classList.remove('tick', 'land');
       void cell.offsetWidth; // reinicia a animação CSS
       cell.classList.add(done ? 'land' : 'tick');
+      clack();
       if (!done) setTimeout(tick, 80);
     };
     tick();
   });
 }
 
-/* Festas: confete no embarque e no primeiro dia em cada cidade (uma vez por dia). */
+/* Festas: datas especiais com som, confete e carimbo no passaporte (uma vez por dia). */
 const flagOf = (pais) => {
   const p = plain(pais);
   if (/reino|ingl|united|england/.test(p)) return '🇬🇧';
@@ -592,65 +628,181 @@ const flagOf = (pais) => {
   if (/sui|switz/.test(p)) return '🇨🇭';
   return '🎉';
 };
-function festaFor(day) {
-  if (day.data === T.viagem.inicio) {
-    return { emoji: '✈️', title: t('Boa viagem!'), sub: t('Hoje começa a Europa 2027! Passaporte na mão e coração cheio. 🐾') };
+const CITY_FX = {
+  london: { emoji: ['☂️', '💂', '🫖', '🎡'], sound: 'london', icon: '🎡', ink: '#b3261e' },
+  amsterdam: { emoji: ['🌷', '🚲', '🧀', '🌷'], sound: 'amsterdam', icon: '🌷', ink: '#d9631b' },
+  paris: { emoji: ['🥐', '🗼', '❤️', '🥖'], sound: 'paris', icon: '🗼', ink: '#1f4e9c' },
+  interlaken: { emoji: ['🏔️', '❄️', '🪂', '🧀'], sound: 'interlaken', icon: '🏔️', ink: '#2f7a4d' },
+  zurich: { emoji: ['🍫', '⛵', '⌚', '🧀'], sound: 'zurich', icon: '⛵', ink: '#7a2f8f' },
+  home: { emoji: ['🏡', '❤️', '🐶'], sound: 'home', icon: '🏡', ink: '#16324f' },
+};
+const addDays = (iso, n) => { const x = toDate(iso); x.setDate(x.getDate() + n); return isoOf(x); };
+function easterISO(y) { // computus (Meeus/Jones/Butcher)
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, dd = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - dd - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+function stamps() {
+  const { inicio, fim } = T.viagem;
+  const list = [{ city: 'Curitiba', label: t('Embarque'), date: inicio, icon: '✈️', ink: '#16324f' }];
+  T.estadias.forEach((s) => {
+    const fx = CITY_FX[FX.sceneKey(s.cidade)] || CITY_FX.home;
+    list.push({ city: cityName(s.cidade), label: d(s.pais), date: s.chegada, icon: fx.icon, ink: fx.ink });
+  });
+  list.push({ city: 'Curitiba', label: t('De volta pra casa'), date: fim, icon: '🏡', ink: '#8a5a12' });
+  return list;
+}
+const STAMP_SHAPES = ['round', 'rect', 'oct', 'round', 'rect', 'oct', 'round'];
+function stampHTML(st, i, done, today) {
+  const dt = toDate(st.date);
+  const date = `${String(dt.getDate()).padStart(2, '0')} ${MES[LANG][dt.getMonth()].toUpperCase()} ${dt.getFullYear()}`;
+  const left = today ? diffDays(today, st.date) : 0;
+  const lbl = done ? esc(st.label) : left === 1 ? t('amanhã') : t('em {n} dias', { n: left });
+  return `<div class="stamp ${STAMP_SHAPES[i % STAMP_SHAPES.length]}${done ? ' done' : ' todo'}" style="--ink:${st.ink};--rot:${((i * 37) % 17) - 8}deg">
+    <div class="ic">${st.icon}</div><div class="city">${esc(st.city.toUpperCase())}</div><div class="lbl">${lbl}</div>${done ? `<div class="dt">${date}</div>` : ''}</div>`;
+}
+const MILESTONES = [100, 60, 50, 30, 15, 10, 7, 5, 3, 2, 1];
+function festaFor(today) {
+  const { inicio, fim } = T.viagem;
+  const md = today.slice(5);
+  const all = stamps();
+  if (md === '12-24' || md === '12-25') {
+    return { emoji: '🎄', title: t('Feliz Natal!'), sub: t('No próximo Natal vocês já vão ter histórias da Europa pra contar. 🎁'), sound: 'jingle', rain: ['❄️', '🎁', '⭐', '🎄'] };
   }
-  if (day.checkin != null) {
+  if (md === '12-31') return { emoji: '🥂', title: t('Último dia do ano!'), sub: t('O próximo ano é o da Europa. Que venha 2027! ✨'), fireworks: true };
+  if (md === '01-01') return { emoji: '🎆', title: t('Feliz Ano Novo!'), sub: t('2027 chegou: o ano da Europa começou! ✨'), fireworks: true };
+  if (today < inicio) {
+    const left = diffDays(today, inicio);
+    if (!MILESTONES.includes(left)) return null;
+    return left === 1
+      ? { emoji: '🧳', title: t('Amanhã é o grande dia!'), sub: t('Malas prontas? Passaportes na bolsa? Amanhã tem Europa! ✈️'), sound: 'chime', burst: ['✈️', '🧳', '🌍'] }
+      : { emoji: '⏳', title: t('Faltam {n} dias!', { n: left }), sub: t('A contagem regressiva está andando. Europa logo ali! 🌍'), sound: 'chime', burst: ['🎉', '✈️', '🌍'] };
+  }
+  if (today === inicio) {
+    return { emoji: '✈️', title: t('Boa viagem!'), sub: t('Hoje começa a Europa 2027! Passaporte na mão e coração cheio. 🐾'), sound: 'takeoff', burst: ['✈️', '🧳', '🌍'], stamp: 0 };
+  }
+  const day = T.dias.find((x) => x.data === today);
+  const stay = day && day.estadia != null ? T.estadias[day.estadia] : null;
+  if (stay && today === easterISO(+today.slice(0, 4))) {
+    return { emoji: '🐣', title: t('Feliz Páscoa em {c}!', { c: cityName(stay.cidade) }), sub: t('Hoje vale procurar ovo de chocolate pela cidade! 🍫'), sound: 'sparkle', rain: ['🥚', '🐣', '🍫', '🐰'] };
+  }
+  if (day && day.checkin != null) {
     const s = T.estadias[day.checkin];
+    const fx = CITY_FX[FX.sceneKey(s.cidade)] || CITY_FX.home;
     const c = cityName(s.cidade);
-    return { emoji: flagOf(s.pais), title: t('Bem-vindos a {c}!', { c }), sub: t('Primeiro dia em {c}. Aproveitem cada minuto!', { c }) };
+    return { emoji: flagOf(s.pais), title: t('Bem-vindos a {c}!', { c }), sub: t('Primeiro dia em {c}. Aproveitem cada minuto!', { c }), sound: fx.sound, burst: fx.emoji, stamp: day.checkin + 1 };
+  }
+  if (today === addDays(fim, 1)) {
+    return { emoji: '🏡', title: t('Bem-vindos de volta!'), sub: t('Que viagem! Agora é hora de matar a saudade de casa… e do copiloto. 🐶'), sound: 'home', burst: ['🏡', '❤️', '🐶'], stamp: all.length - 1 };
   }
   return null;
 }
-function maybeFesta(day) {
-  const f = festaFor(day);
-  if (!f || localStorage.getItem(FESTA_KEY) === day.data) return;
-  localStorage.setItem(FESTA_KEY, day.data);
+function maybeFesta(today) {
+  const f = festaFor(today);
+  if (!f || localStorage.getItem(FESTA_KEY) === today) return;
+  localStorage.setItem(FESTA_KEY, today);
+  const st = f.stamp != null ? stamps()[f.stamp] : null;
   const el = document.createElement('div');
   el.className = 'festa';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', f.title);
-  el.innerHTML = `<div class="card"><div class="emoji">${f.emoji}</div><h2>${esc(f.title)}</h2>
-    <p class="muted">${esc(f.sub)}</p><button class="btn primary block" type="button">${t('Vamos lá!')}</button></div>`;
+  el.innerHTML = `<div class="card">
+    ${st ? `<div class="festa-stamp">${stampHTML(st, f.stamp, true)}</div>` : `<div class="emoji">${f.emoji}</div>`}
+    <h2>${esc(f.title)}${st ? ` ${f.emoji}` : ''}</h2>
+    <p class="muted">${esc(f.sub)}</p>
+    ${st ? `<a class="btn block pp-link" href="#/passaporte">🛂 ${t('Ver passaporte')}</a>` : ''}
+    <button class="btn primary block" type="button">${t('Vamos lá!')}</button></div>`;
   const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 350); };
-  el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('button')) close(); });
+  el.addEventListener('click', (e) => {
+    if (e.target === el || e.target.closest('button, a')) close();
+    else if (e.target.closest('.emoji, .festa-stamp')) FX.play(f.sound || 'sparkle');
+  });
   document.body.appendChild(el);
-  confetti(el);
-}
-function confetti(host) {
-  if (calm()) return;
-  const cv = document.createElement('canvas');
-  host.appendChild(cv);
-  const W = innerWidth, H = innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
-  cv.width = W * dpr; cv.height = H * dpr;
-  const ctx = cv.getContext('2d');
-  ctx.scale(dpr, dpr);
-  const colors = ['#c4553a', '#f2c14e', '#2f7a4d', '#8fb8e3', '#ffffff', '#24507a', '#e2876f'];
-  const ps = Array.from({ length: 160 }, () => ({
-    x: W / 2 + (Math.random() - 0.5) * W * 0.3, y: H * 0.38,
-    vx: (Math.random() - 0.5) * 13, vy: -Math.random() * 15 - 4,
-    r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
-    w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, c: colors[(Math.random() * colors.length) | 0],
-  }));
-  const t0 = performance.now();
-  const frame = (now) => {
-    const sec = (now - t0) / 1000;
-    ctx.clearRect(0, 0, W, H);
-    ctx.globalAlpha = Math.max(0, 1 - Math.max(0, sec - 3));
-    ps.forEach((p) => {
-      p.vy += 0.35; p.vx *= 0.99; p.vy *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
-      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2)) + 1);
-      ctx.restore();
-    });
-    if (sec < 4 && cv.isConnected) requestAnimationFrame(frame); else cv.remove();
-  };
-  requestAnimationFrame(frame);
+  if (f.sound) FX.play(f.sound);
+  if (f.fireworks) FX.fireworks(8);
+  if (f.rain) FX.rain(f.rain, { count: 30, seconds: 6 });
+  const party = () => { if (f.burst) { FX.play('pop'); FX.burst({ emoji: f.burst }); } };
+  if (st) setTimeout(() => { FX.play('stamp'); FX.buzz(40); party(); }, 480);
+  else setTimeout(party, 250);
 }
 
-/* Na tela Hoje: placar e copiloto animam na primeira vez que o app abre; festa se for dia especial. */
-function animateHoje(day) {
+/* Passaporte: um carimbo por cidade, carimbado no dia da chegada. */
+function viewPassaporte() {
+  const today = todayISO();
+  const list = stamps();
+  const done = list.map((st) => today >= st.date);
+  const count = done.filter(Boolean).length;
+  const people = (T.eta || []).map((e) => e.pessoa).filter(Boolean);
+  const names = people.length ? people.join(' & ') : t('Viajantes');
+  const pad = (x) => (x + '<'.repeat(44)).slice(0, 44);
+  const mrz1 = pad('P<BRAEUROPA<<' + plain(people.join('<<')).toUpperCase().replace(/[^A-Z<]/g, '<'));
+  const mrz2 = pad(`E27<${T.viagem.inicio.replace(/-/g, '').slice(2)}<CWB<LHR<AMS<CDG<ZRH<<${T.dias.length}`);
+  return {
+    title: t('Passaporte'), tab: 'mais', back: '#/mais',
+    html: `
+    <section class="passport">
+      <div class="pp-head"><span>🛂 ${t('PASSAPORTE DE VIAGEM')}</span><span>EUROPA 2027</span></div>
+      <div class="pp-bio">
+        ${T.foto ? `<img src="${T.foto}" alt="${esc(t('Desenho de vocês dois com o beagle'))}">` : ''}
+        <div class="pp-data">
+          <div class="pp-k">${t('Titulares')}</div><div class="pp-v">${esc(names)}</div>
+          <div class="pp-k">${t('Copiloto')}</div><div class="pp-v">🐾 Beagle</div>
+          <div class="pp-k">${t('Validade')}</div><div class="pp-v">${fmtDay(T.viagem.inicio)} – ${fmtDay(T.viagem.fim)} ${T.viagem.fim.slice(0, 4)}</div>
+        </div>
+      </div>
+      <div class="pp-mrz">${esc(mrz1)}<br>${esc(mrz2)}</div>
+    </section>
+    <section class="visas">
+      <div class="pp-title"><span>${t('Carimbos')}</span><span>${count}/${list.length}</span></div>
+      <div class="stamps">${list.map((st, i) => stampHTML(st, i, done[i], today)).join('')}</div>
+      ${count === 0 ? `<p class="small muted pp-note">${t('Os carimbos aparecem sozinhos no dia em que vocês chegam em cada cidade.')}</p>` : ''}
+    </section>`,
+    after: () => {
+      if (calm()) return;
+      const view = $('#view');
+      view.querySelectorAll('.stamp.done').forEach((el, i) => {
+        el.classList.add('thump');
+        el.style.animationDelay = `${0.35 + i * 0.45}s`;
+        setTimeout(() => {
+          if (!el.isConnected) return;
+          FX.play('stamp'); FX.buzz(25);
+          view.querySelector('.visas').classList.remove('shake');
+          void view.offsetWidth;
+          view.querySelector('.visas').classList.add('shake');
+        }, 350 + i * 450 + 160);
+      });
+    },
+  };
+}
+
+/* Progresso da viagem (topo do Roteiro): o aviãozinho anda de Curitiba a Curitiba. */
+function tripProgress(today) {
+  const { inicio, fim } = T.viagem;
+  const len = T.dias.length;
+  let pct, label;
+  if (today < inicio) { pct = 0; label = t('Decolagem em {n} dias', { n: diffDays(today, inicio) }); }
+  else if (today > fim) { pct = 100; label = t('Viagem concluída'); }
+  else {
+    const n = diffDays(inicio, today) + 1;
+    pct = Math.round(((n - 1) / Math.max(1, len - 1)) * 100);
+    label = t('Dia {n} de {t}', { n, t: len });
+  }
+  const dots = stamps().map((st) => {
+    const pos = Math.min(100, Math.max(0, (diffDays(inicio, st.date) / Math.max(1, len - 1)) * 100));
+    return `<i class="dot${today >= st.date ? ' on' : ''}" style="left:${pos.toFixed(1)}%" title="${esc(st.city)}"></i>`;
+  }).join('');
+  return `<a class="card progress" href="#/passaporte">
+    <div class="kicker"><span>${label}</span><span>🛂 ${t('Passaporte')} ›</span></div>
+    <div class="track"><div class="fill" style="--p:${pct}%"></div>${dots}
+      <svg class="pplane" style="--p:${pct}%" viewBox="-14 -11 28 22"><path d="${PLANE}"/></svg></div>
+    <div class="ends"><span>Curitiba</span><span>Curitiba</span></div></a>`;
+}
+
+/* Na tela Hoje: placar e copiloto animam quando o app abre; neve no Natal; festa se for dia especial. */
+let stopSnow = null;
+function animateHoje() {
   introDone.then(() => {
     const view = $('#view');
     if (!hojeAnimated && !calm()) {
@@ -660,9 +812,31 @@ function animateHoje(day) {
     }
     hojeAnimated = true;
     const name = location.hash.replace(/^#\/?/, '').split('/')[0];
-    if (day && (name === '' || name === 'hoje')) maybeFesta(day);
+    if (name !== '' && name !== 'hoje') return;
+    const today = todayISO();
+    const md = today.slice(5);
+    if ((md === '12-24' || md === '12-25') && !stopSnow) stopSnow = FX.snow();
+    maybeFesta(today);
   });
 }
+
+/* Toques escondidos: placar gira de novo; copiloto late; 5 toques rápidos = segredo. */
+let buddyTaps = [];
+document.addEventListener('click', (e) => {
+  const board = e.target.closest && e.target.closest('.flipboard');
+  if (board && !calm()) runFlips(board);
+  const img = e.target.closest && e.target.closest('.buddy img, .team img, .pp-bio img');
+  if (!img) return;
+  const now = Date.now();
+  buddyTaps = buddyTaps.filter((x) => now - x < 2500).concat(now);
+  if (!calm()) { img.classList.remove('hop'); void img.offsetWidth; img.classList.add('hop'); }
+  if (buddyTaps.length >= 5) {
+    buddyTaps = [];
+    FX.play('woof'); setTimeout(() => FX.play('woof'), 650);
+    FX.paws(); FX.buzz([30, 60, 30]);
+    toast(t('Você achou o segredo do copiloto! 🐾'));
+  } else FX.play(buddyTaps.length % 2 ? 'woof' : 'squeak');
+});
 
 /* =========================================================
    Telas
@@ -681,7 +855,7 @@ function viewHoje() {
     return {
       title: 'Europa 2027', tab: 'hoje',
       html: `${sim}
-      <section class="hero">
+      <section class="hero">${FX.scene('home')}
         <div class="kicker">${t('Faltam')}</div>
         <div class="big">${flipNum(left)}</div>
         <div class="sub">${t(left === 1 ? 'dia para a viagem' : 'dias para a viagem')}</div>
@@ -706,18 +880,18 @@ function viewHoje() {
           <h3>${plural(pending.length, '{n} tarefa pendente', '{n} tarefas pendentes')}</h3>
           <p class="small muted">${t('Próxima: {t}', { t: esc(d(pending[0].tarefa)) })}${pending[0].limite ? ` · ${t('até {d}', { d: fmtDay(pending[0].limite) })}` : ''}</p>
         </a></div>` : ''}`,
-      after: () => animateHoje(null),
+      after: () => animateHoje(),
     };
   }
   if (today > fim) {
     return {
       title: 'Europa 2027', tab: 'hoje',
       html: `${sim}
-      <section class="hero"><div class="kicker">${t('Viagem concluída')}</div><h2>${t('Bem-vindos de volta!')}</h2>
+      <section class="hero">${FX.scene('home')}<div class="kicker">${t('Viagem concluída')}</div><h2>${t('Bem-vindos de volta!')}</h2>
       <div class="sub">${fmtDayWeek(inicio)} – ${fmtDayWeek(fim)} · ${t('{n} cidades', { n: cities.length })}</div></section>
       ${buddyCard(t('Que viagem! Agora é hora de relembrar tudo no diário. Eu quero ouvir cada história! 🐶'))}
       <div class="section"><a class="btn primary block" href="#/notas">${t('Ver o diário da viagem')}</a></div>`,
-      after: () => animateHoje(null),
+      after: () => animateHoje(),
     };
   }
   const day = T.dias.find((x) => x.data === today);
@@ -725,7 +899,7 @@ function viewHoje() {
   const bind = bindDayNote(day);
   return {
     title: t('Hoje'), tab: 'hoje', html: sim + dayHero(day, kicker) + buddyCard(buddyLineForDay(day)) + dayBody(day),
-    after: () => { bind(); animateHoje(day); },
+    after: () => { bind(); animateHoje(); },
   };
 }
 
@@ -766,7 +940,7 @@ function viewRoteiro() {
     }).join('');
     return `<div class="group">${head}${rows}</div>`;
   }).join('');
-  return { title: t('Roteiro'), tab: 'roteiro', html: `<div class="stack">${html}</div>` };
+  return { title: t('Roteiro'), tab: 'roteiro', html: `${tripProgress(today)}<div class="stack">${html}</div>` };
 }
 
 function viewDia(iso) {
@@ -909,6 +1083,17 @@ function viewMais() {
       ${link('#/checklist', '✅', 'Checklist', 'Tarefas antes da viagem')}
       ${link('#/uteis', '🆘', 'Informações úteis', 'Emergência, fuso horário, tomadas')}
       ${link('#/documentos', '📄', 'Documentos', 'Reservas, passagens e ETA')}
+      ${link('#/passaporte', '🛂', 'Passaporte de carimbos', 'Os carimbos de cada cidade da viagem')}
+    </div>
+    <div class="section"><h2>${t('Som e efeitos')}</h2>
+      <nav class="seg"><a href="#" data-som="on" class="${FX.soundOn() ? 'active' : ''}">🔊 ${t('Som ligado')}</a><a href="#" data-som="off" class="${FX.soundOn() ? '' : 'active'}">🔇 ${t('Som desligado')}</a></nav>
+      <div class="card" style="margin-top:10px">
+        <div class="small">${t('Toque para ouvir os sons da viagem:')}</div>
+        <div class="chips">${[['london', '🎡', cityName('Londres')], ['amsterdam', '🌷', cityName('Amsterdã')], ['paris', '🗼', 'Paris'], ['interlaken', '🏔️', 'Interlaken'],
+          ['zurich', '⛵', cityName('Zurique')], ['takeoff', '✈️', t('Embarque')], ['woof', '🐶', t('Copiloto')], ['jingle', '🎄', t('Natal')], ['boom', '🎆', t('Fogos')]]
+          .map(([k, i, n]) => `<button type="button" class="chip" data-play="${k}">${i} ${esc(n)}</button>`).join('')}</div>
+        <div class="small muted" style="margin-top:8px">${t('Os sons são criados pelo próprio app, sem internet.')} ${t('Dica: toque 5 vezes rápido no desenho do copiloto. 🤫')}</div>
+      </div>
     </div>
     <div class="section"><h2>${t('Prévia')}</h2>
       <div class="card">
@@ -921,6 +1106,17 @@ function viewMais() {
     after: () => {
       bindLangSwitch();
       $('#forget').addEventListener('click', forgetKey);
+      document.querySelectorAll('#view [data-som]').forEach((a) => a.addEventListener('click', (e) => {
+        e.preventDefault();
+        FX.setSound(a.dataset.som === 'on');
+        document.querySelectorAll('#view [data-som]').forEach((b) => b.classList.toggle('active', b === a));
+        if (a.dataset.som === 'on') FX.play('chime');
+      }));
+      document.querySelectorAll('#view [data-play]').forEach((b) => b.addEventListener('click', () => {
+        if (!FX.soundOn()) { toast(t('Som desligado')); return; }
+        if (b.dataset.play === 'boom') FX.fireworks(3); else FX.play(b.dataset.play);
+        b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+      }));
       const sel = $('#sim');
       sel.value = sessionStorage.getItem(SIM_KEY) || '';
       if (sel.value !== (sessionStorage.getItem(SIM_KEY) || '')) sel.value = '';
@@ -1209,10 +1405,12 @@ async function sharePdf(bytes, name, type = 'application/pdf') {
 const ROUTES = {
   hoje: viewHoje, roteiro: viewRoteiro, dia: viewDia, reservas: viewReservas,
   notas: viewNotas, nota: viewNota, mais: viewMais,
-  orcamento: viewOrcamento, checklist: viewChecklist, uteis: viewUteis, documentos: viewDocumentos, doc: viewDoc,
+  orcamento: viewOrcamento, checklist: viewChecklist, uteis: viewUteis, documentos: viewDocumentos, doc: viewDoc, passaporte: viewPassaporte,
 };
 
+let lastTab = null;
 function render() {
+  if (stopSnow) { stopSnow(); stopSnow = null; }
   const [name, arg] = location.hash.replace(/^#\/?/, '').split('/');
   if (name !== 'doc') docBack = location.hash || '#/hoje';
   const view = (ROUTES[name] || viewHoje)(arg);
@@ -1223,8 +1421,18 @@ function render() {
   const back = $('#back');
   back.hidden = !view.back;
   back.onclick = () => { location.hash = view.back; };
-  $('#view').innerHTML = view.html;
-  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === view.tab));
+  const viewEl = $('#view');
+  viewEl.innerHTML = view.html;
+  viewEl.classList.remove('enter');
+  void viewEl.offsetWidth;
+  viewEl.classList.add('enter');
+  document.querySelectorAll('.tabbar a').forEach((a) => {
+    const on = a.dataset.tab === view.tab;
+    a.classList.toggle('active', on);
+    if (on && lastTab && lastTab !== view.tab) { a.classList.remove('bump'); void a.offsetWidth; a.classList.add('bump'); }
+  });
+  if (lastTab && lastTab !== view.tab) FX.play('tap');
+  lastTab = view.tab;
   if (view.after) view.after();
   window.scrollTo(0, 0);
   renderedDay = todayISO();
@@ -1335,14 +1543,7 @@ unlock().then((data) => {
   window.addEventListener('hashchange', render);
   introDone = playIntro();
   render();
-  // toque no desenho: o copiloto dá um pulinho
-  document.addEventListener('click', (e) => {
-    const img = e.target.closest && e.target.closest('.buddy img');
-    if (!img || calm()) return;
-    img.classList.remove('hop');
-    void img.offsetWidth;
-    img.classList.add('hop');
-  });
+
   document.addEventListener('visibilitychange', refreshIfDayChanged);
   window.addEventListener('pageshow', refreshIfDayChanged);
   window.addEventListener('focus', refreshIfDayChanged);
