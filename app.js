@@ -178,6 +178,9 @@ const UI_EN = {
   'Amanhã: check-out até {h}': 'Tomorrow: check-out by {h}', 'Deixem as malas quase prontas hoje à noite.': 'Get the bags almost ready tonight.',
   'Amanhã: voo às {h}': 'Tomorrow: flight at {h}', 'Despertador cedo ⏰ e cheguem 3 h antes.': 'Early alarm ⏰ and get there 3 h early.',
   'Amanhã: trem {r}': 'Tomorrow: train {r}', 'Amanhã começa às {h}': 'Tomorrow starts at {h}',
+  'Conversor de moeda': 'Currency converter', 'Fechar': 'Close', 'Inverter': 'Swap', 'por pessoa': 'per person',
+  'Taxa da planilha: 1 {c} = {e} (cotação {q} + margem de câmbio de {m}%).': 'Spreadsheet rate: 1 {c} = {e} (quote {q} + {m}% exchange margin).',
+  'Libra, euro e franco para reais, sem internet': 'Pound, euro and franc to reais, offline',
   'Começar': 'Begin', 'preparando a música…': 'getting the music ready…', 'sem som': 'no sound', 'pular abertura': 'skip intro', 'o copiloto': 'the copilot',
   'Falta {n} dia': '{n} day to go', 'Faltam {n} dias': '{n} days to go', 'Dia {n} de {total}': 'Day {n} of {total}',
   'Que viagem! ❤️': 'What a trip! ❤️', 'Boa viagem': 'Bon voyage', 'Aproveitem!': 'Enjoy!', 'Até a próxima!': 'Until next time!',
@@ -448,7 +451,7 @@ function dayHero(day, kicker) {
     <div class="kicker">${kicker || t('Dia {n} de {t}', { n: day.n, t: T.dias.length })}</div>
     <h2>${esc(route(day.titulo))}</h2>
     <div class="sub">${fmtDayWeek(day.data)}${stay ? ` · ${esc(d(stay.pais))}` : ''}</div>
-    ${stay ? `<div class="meta"><span class="pill">🕐 ${timezoneLabel(day.data, stay.pais)}</span><span class="pill">💶 ${esc(currencyName(stay.moeda))}</span></div>` : ''}
+    ${stay ? `<div class="meta"><span class="pill">🕐 ${timezoneLabel(day.data, stay.pais)}</span><button type="button" class="pill pillbtn" data-conv="${esc(stay.moeda)}">💱 ${esc(currencyName(stay.moeda))}</button></div>` : ''}
   </section>`;
 }
 
@@ -1303,6 +1306,85 @@ function tickLive() {
     ${pct != null ? `<div class="track"><div class="fill" style="width:${(pct * 100).toFixed(2)}%"></div><svg class="pplane" style="left:${(pct * 100).toFixed(2)}%" viewBox="-14 -11 28 22"><path d="${PLANE}"/></svg></div>` : ''}
     ${lines.map((l) => `<p class="small muted">${l}</p>`).join('')}`;
 }
+/* Conversor de moeda: rápido, offline, com a taxa da planilha (efetiva = cotação + margem de câmbio). */
+const CUR_SYM = { GBP: '£', EUR: '€', CHF: 'CHF', USD: 'US$', BRL: 'R$' };
+const CUR_FLAG = { GBP: '🇬🇧', EUR: '🇪🇺', CHF: '🇨🇭', USD: '🇺🇸', BRL: '🇧🇷' };
+function currencyOfToday() {
+  const today = todayISO();
+  const day = T.dias.find((x) => x.data === today);
+  const st = day && day.estadia != null ? T.estadias[day.estadia] : T.estadias.find((x) => x.saida > today) || T.estadias[0];
+  return (st && st.moeda) || 'EUR';
+}
+const numIn = (v) => { const x = parseFloat(String(v).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isFinite(x) ? x : 0; };
+const money = (v, code) => {
+  const n = v.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return code === 'CHF' ? `CHF ${n}` : `${CUR_SYM[code] || code} ${n}`;
+};
+const convFab = () => `<button type="button" class="convfab" data-conv="" aria-label="${t('Conversor de moeda')}">💱</button>`;
+function openConverter(code) {
+  if (document.querySelector('.conv')) return;
+  const rates = T.cambio.filter((c) => c.moeda !== 'BRL');
+  let cur = rates.some((c) => c.moeda === code) ? code : currencyOfToday();
+  let toBRL = true;
+  const el = document.createElement('div');
+  el.className = 'conv';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', t('Conversor de moeda'));
+  el.innerHTML = `<div class="sheet">
+      <div class="grab"></div>
+      <div class="hd"><h3>💱 ${t('Conversor de moeda')}</h3><button type="button" class="x" aria-label="${t('Fechar')}">✕</button></div>
+      <div class="curs">${rates.map((c) => `<button type="button" data-c="${c.moeda}">${CUR_FLAG[c.moeda] || ''} ${c.moeda}</button>`).join('')}</div>
+      <div class="io">
+        <label class="inp"><span class="sym"></span><input inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0"></label>
+        <button type="button" class="swap" aria-label="${t('Inverter')}">⇅</button>
+        <div class="out"><div class="res"></div><div class="pp"></div></div>
+      </div>
+      <div class="quick"></div>
+      <p class="small muted note"></p>
+    </div>`;
+  document.body.appendChild(el);
+  const inp = el.querySelector('input');
+  const rateOf = () => rates.find((c) => c.moeda === cur);
+  const render = () => {
+    const r = rateOf();
+    el.querySelectorAll('.curs button').forEach((b) => b.classList.toggle('on', b.dataset.c === cur));
+    const from = toBRL ? cur : 'BRL', to = toBRL ? 'BRL' : cur;
+    el.querySelector('.sym').textContent = CUR_SYM[from];
+    const v = numIn(inp.value);
+    const out = toBRL ? v * r.efetiva : v / r.efetiva;
+    el.querySelector('.res').textContent = money(out, to);
+    el.querySelector('.pp').textContent = v && T.viagem.viajantes > 1 ? `${t('por pessoa')}: ${money(out / T.viagem.viajantes, to)}` : '';
+    const steps = toBRL ? [1, 5, 10, 20, 50, 100] : [10, 50, 100, 200, 500, 1000];
+    el.querySelector('.quick').innerHTML = steps.map((q) => `<button type="button" data-q="${q}"><b>${money(q, from).replace(/[.,]00$/, '')}</b><span>${money(toBRL ? q * r.efetiva : q / r.efetiva, to)}</span></button>`).join('');
+    el.querySelector('.note').textContent = t('Taxa da planilha: 1 {c} = {e} (cotação {q} + margem de câmbio de {m}%).', {
+      c: CUR_SYM[cur], e: rate(r.efetiva), q: rate(r.cotacao), m: Math.round((T.viagem.margemCambio || 0) * 100) });
+  };
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', onKey);
+  el.addEventListener('click', (e) => {
+    if (e.target === el || e.target.closest('.x')) return close();
+    const c = e.target.closest('[data-c]');
+    if (c) { cur = c.dataset.c; FX.play('tap'); render(); return; }
+    const q = e.target.closest('[data-q]');
+    if (q) { inp.value = q.dataset.q; FX.play('tap'); render(); return; }
+    if (e.target.closest('.swap')) {
+      const v = numIn(inp.value), r = rateOf().efetiva;
+      toBRL = !toBRL;
+      if (v) inp.value = (toBRL ? v / r : v * r).toFixed(2).replace('.', LANG === 'en' ? '.' : ',');
+      FX.play('swish'); render();
+    }
+  });
+  inp.addEventListener('input', render);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+  render();
+  setTimeout(() => inp.focus({ preventScroll: true }), 250);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-conv]');
+  if (b) { e.preventDefault(); openConverter(b.dataset.conv); }
+});
+
 /* Card "Agora": o que está acontecendo e o que vem a seguir, pelo relógio do celular. */
 const hmMin = (s) => { const [h, m] = String(s).slice(0, 5).split(':').map(Number); return h * 60 + (m || 0); };
 const inMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
@@ -1423,6 +1505,7 @@ function viewHoje() {
         </div>
       </section>
       <section class="card live" id="live" hidden></section>
+      ${convFab()}
       ${buddyCard(dica, 'Dica do dia do copiloto')}
       <div class="section"><h2>${t('Primeiro dia')}</h2>
         <a class="card" href="#/dia/${inicio}">
@@ -1455,7 +1538,7 @@ function viewHoje() {
   const kicker = `<span class="flipline">${t('Dia {n} de {t}', { n: flipNum(day.n), t: flipNum(T.dias.length) })}</span>`;
   const bind = bindDayNote(day);
   return {
-    title: t('Hoje'), tab: 'hoje', html: sim + dayHero(day, kicker) + '<section class="card live" id="live" hidden></section><section class="card agora" id="agora" hidden></section>' + buddyCard(buddyLineForDay(day)) + dayBody(day),
+    title: t('Hoje'), tab: 'hoje', html: sim + dayHero(day, kicker) + '<section class="card live" id="live" hidden></section><section class="card agora" id="agora" hidden></section>' + convFab() + buddyCard(buddyLineForDay(day)) + dayBody(day),
     after: () => { bind(); startLive(); animateHoje(); },
   };
 }
@@ -1639,6 +1722,7 @@ function viewMais() {
       ${link('#/orcamento', '💰', 'Orçamento', 'Planejado por categoria e por cidade, câmbio')}
       ${link('#/checklist', '✅', 'Checklist', 'Tarefas antes da viagem')}
       ${link('#/uteis', '🆘', 'Informações úteis', 'Emergência, fuso horário, tomadas')}
+      ${link('#', '💱', 'Conversor de moeda', 'Libra, euro e franco para reais, sem internet').replace('<a class="row"', '<a class="row" data-conv=""')}
       ${link('#/documentos', '📄', 'Documentos', 'Reservas, passagens e ETA')}
       ${link('#/passaporte', '🛂', 'Passaporte de carimbos', 'Os carimbos de cada cidade da viagem')}
     </div>
