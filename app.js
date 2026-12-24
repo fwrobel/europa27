@@ -111,7 +111,9 @@ const UI_EN = {
   'Moedas': 'Currencies', 'Seguro viagem e contatos': 'Travel insurance and contacts',
   'A preencher: seguradora, nº da apólice e telefone de assistência 24h; consulados do Brasil nas cidades do roteiro.': 'To be filled in: insurer, policy number and 24h assistance phone; Brazilian consulates in the cities on the trip.',
   // documentos
-  '📄 PDF': '📄 PDF', 'Reserva (PDF)': 'Booking (PDF)', 'Abrindo o PDF…': 'Opening the PDF…',
+  '📄 PDF': '📄 PDF', 'Conexões': 'Flights', 'Bilhetes': 'Ticket numbers', 'E-mail do check-in': 'Check-in e-mail',
+  'operado por {x}': 'operated by {x}', 'assento no check-in': 'seat at check-in', 'Comprovante {n}': 'Receipt {n}',
+  '⇪ Compartilhar / salvar': '⇪ Share / save', 'Abrindo…': 'Opening…', 'Reserva (PDF)': 'Booking (PDF)', 'Abrindo o PDF…': 'Opening the PDF…',
   'Não foi possível abrir o PDF.': "Couldn't open the PDF.",
   'Abra o app uma vez com internet para baixar este PDF.': 'Open the app once with internet to download this PDF.',
   '⇪ Compartilhar / salvar PDF': '⇪ Share / save PDF', 'Hospedagens': 'Stays', 'Transportes': 'Transport',
@@ -297,8 +299,13 @@ async function shareText(title, text) {
 /* =========================================================
    Componentes
    ========================================================= */
+const docLabel = (doc) => {
+  if (!doc.rotulo) return 'PDF';
+  const m = doc.rotulo.match(/^Comprovante (\d+)$/);
+  return m ? t('Comprovante {n}', { n: m[1] }) : doc.rotulo;
+};
 const pdfLinks = (list) => (list || []).map((doc) =>
-  `<a class="doclink" href="#/doc/${doc.id}">${t('📄 PDF')}</a>`).join(' ');
+  `<a class="doclink" href="#/doc/${doc.id}">📄 ${esc(docLabel(doc))}</a>`).join(' ');
 const bookingCell = (code, list) => (list && list.length)
   ? `${code ? esc(code) + ' · ' : ''}${pdfLinks(list)}` : fill(code);
 
@@ -340,9 +347,30 @@ function moveCard(m) {
       <dt>${m.tipo === 'Voo' ? esc(d('Voo')) : t('Companhia')}</dt><dd>${fill(m.companhia)}</dd>
       <dt>${t('Reserva')}</dt><dd>${bookingCell(m.codigo, m.pdfs)}</dd>
     </dl>
+    ${flightDetails(m)}
     ${m.obs ? `<p class="small muted">${esc(d(m.obs))}</p>` : ''}
     ${m.origem ? `<div class="actions"><a class="btn" href="${mapsUrl(m.origem)}" target="_blank" rel="noopener">${t('📍 Local de embarque')}</a></div>` : ''}
   </article>`;
+}
+
+function flightDetails(m) {
+  const parts = [];
+  if (m.trechos && m.trechos.length) {
+    const legs = m.trechos.map((l) => {
+      const route_ = l.de ? `${esc(l.de)} ${esc(l.sai || '')} → ${esc(l.para)} ${esc(l.chega || '')}` : '';
+      const seats = l.assentos ? Object.entries(l.assentos) : [];
+      const seatTxt = !seats.length ? ''
+        : seats.every(([, v]) => !v) ? `<div class="muted">💺 ${t('assento no check-in')}</div>`
+          : `<div class="muted">💺 ${seats.map(([who, v]) => `${esc(who)} ${esc(v || '—')}`).join(' · ')}</div>`;
+      return `<div class="leg"><div><b>${esc(l.voo)}</b> ${route_} <span class="muted">· ${t('operado por {x}', { x: esc(l.opera) })}</span></div>${seatTxt}</div>`;
+    }).join('');
+    parts.push(`<div class="legs"><div class="kicker"><span>${t('Conexões')}</span></div>${legs}</div>`);
+  }
+  const facts = [];
+  if (m.bilhetes) facts.push(`<dt>${t('Bilhetes')}</dt><dd>${Object.entries(m.bilhetes).map(([who, n]) => `${esc(who)}: ${esc(n)}`).join('<br>')}</dd>`);
+  if (m.checkinEmail) facts.push(`<dt>${t('E-mail do check-in')}</dt><dd style="word-break:break-all">${esc(m.checkinEmail)}</dd>`);
+  if (facts.length) parts.push(`<dl class="facts">${facts.join('')}</dl>`);
+  return parts.join('');
 }
 
 function activityCard(a) {
@@ -807,7 +835,7 @@ function allDocs() {
 const findDoc = (id) => allDocs().find((x) => x.doc.id === id);
 const docTitle = (x) => x.kind === 'estadia'
   ? (x.item.hotel || t('Hospedagem em {c}', { c: cityName(x.item.cidade) }))
-  : route(x.item.trecho);
+  : `${route(x.item.trecho)} · ${docLabel(x.doc)}`;
 
 function viewDocumentos() {
   const docs = allDocs();
@@ -878,6 +906,7 @@ async function loadPdfJs() {
 }
 
 let docBack = '#/reservas';
+const isImage = (doc) => (doc.tipo || '').startsWith('image/');
 function viewDoc(id) {
   const x = findDoc(id);
   if (!x) return viewDocumentos();
@@ -885,9 +914,9 @@ function viewDoc(id) {
     title: docTitle(x), tab: x.kind === 'estadia' ? 'reservas' : 'reservas', back: docBack,
     html: `
     <div class="actions" style="margin-top:0">
-      <button class="btn" type="button" id="sharepdf" disabled>${t('⇪ Compartilhar / salvar PDF')}</button>
+      <button class="btn" type="button" id="sharepdf" disabled>${t(isImage(x.doc) ? '⇪ Compartilhar / salvar' : '⇪ Compartilhar / salvar PDF')}</button>
     </div>
-    <p class="small muted" id="pdfinfo">${t('Abrindo o PDF…')}</p>
+    <p class="small muted" id="pdfinfo">${t(isImage(x.doc) ? 'Abrindo…' : 'Abrindo o PDF…')}</p>
     <div id="pdfbox" class="pdfbox"></div>`,
     after: () => { renderPdf(x.doc); },
   };
@@ -900,7 +929,17 @@ async function renderPdf(doc) {
     const share = $('#sharepdf');
     if (share) {
       share.disabled = false;
-      share.addEventListener('click', () => sharePdf(bytes, doc.nome));
+      share.addEventListener('click', () => sharePdf(bytes, doc.nome, doc.tipo));
+    }
+    if (isImage(doc)) {
+      const img = document.createElement('img');
+      img.className = 'pdfpage';
+      img.alt = doc.nome;
+      img.src = URL.createObjectURL(new Blob([bytes], { type: doc.tipo }));
+      if (!box.isConnected) return;
+      box.appendChild(img);
+      $('#pdfinfo').textContent = doc.nome;
+      return;
     }
     const lib = await loadPdfJs();
     const pdf = await lib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
@@ -929,8 +968,8 @@ async function renderPdf(doc) {
   }
 }
 
-async function sharePdf(bytes, name) {
-  const file = new File([bytes], name, { type: 'application/pdf' });
+async function sharePdf(bytes, name, type = 'application/pdf') {
+  const file = new File([bytes], name, { type });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); return; }
     catch (e) { if (e && e.name === 'AbortError') return; }

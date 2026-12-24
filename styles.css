@@ -262,3 +262,6 @@ select {
 }
 .pdfbox { display: grid; gap: 12px; margin-top: 8px; }
 .pdfpage { width: 100%; height: auto; display: block; background: #fff; border-radius: 8px; box-shadow: var(--shadow); }
+.legs { margin-top: 10px; display: grid; gap: 6px; font-size: 14px; }
+.leg { padding: 8px 10px; border-radius: 10px; background: var(--accent-soft); }
+.leg .muted { font-size: 13px; }
