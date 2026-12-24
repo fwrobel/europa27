@@ -1,7 +1,7 @@
 /* Service worker: guarda o app no celular para funcionar sem internet.
    Estratégia: tenta a rede (até 2,5 s) para pegar atualizações; sem rede, usa a cópia guardada.
    Respostas suspeitas (redirecionamentos, páginas de login de wi-fi) não substituem a cópia boa. */
-const CACHE = 'europa27-v4';
+const CACHE = 'europa27-v5';
 const FILES = [
   './', './index.html', './styles.css', './app.js', './data.enc.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',

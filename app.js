@@ -290,7 +290,8 @@ async function shareText(title, text) {
    ========================================================= */
 function stayCard(s, opts = {}) {
   const name = s.hotel || t('Hospedagem em {c}', { c: cityName(s.cidade) });
-  const addrQuery = [s.hotel, s.endereco, cityName(s.cidade)].filter(Boolean).join(', ');
+  // Com coordenada GPS na planilha, o mapa vai direto ao ponto; senão, busca pelo nome/endereço.
+  const addrQuery = s.gps ? `${s.gps[0]},${s.gps[1]}` : [s.hotel, s.endereco, cityName(s.cidade)].filter(Boolean).join(', ');
   const kicker = opts.kicker || `🏨 ${cityName(s.cidade)} · ${plural(s.noites, '{n} noite', '{n} noites')}`;
   return `
   <article class="card">
