@@ -762,3 +762,26 @@ select {
 .conv .quick span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .conv .note { margin: 8px 0 0; }
 .conv .refresh { margin-top: 8px; border: 0; background: none; color: var(--terra); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 4px 0; }
+
+/* ---------- relógio duplo */
+.clocks { margin-top: 14px; }
+.clocks .kicker { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--terra); }
+.clocks .diff { color: var(--muted); }
+.clocks .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; text-align: center; }
+.clocks .aclock { width: 92px; height: 92px; display: block; margin: 0 auto 6px; }
+.clocks .face { fill: var(--bg); stroke: var(--line); stroke-width: 2.5; transition: fill .6s; }
+.clocks .aclock.night .face { fill: #16243a; stroke: #2c4466; }
+.clocks .tk { stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; }
+.clocks .tk.big { stroke: var(--ink); stroke-width: 2.6; }
+.clocks .aclock.night .tk.big { stroke: #e8eefc; }
+.clocks .hh, .clocks .mh { stroke: var(--ink); stroke-linecap: round; }
+.clocks .aclock.night .hh, .clocks .aclock.night .mh { stroke: #f2f5fb; }
+.clocks .hh { stroke-width: 4.5; }
+.clocks .mh { stroke-width: 3; }
+.clocks .sh { stroke: var(--terra); stroke-width: 1.4; stroke-linecap: round; }
+.clocks .pin { fill: var(--terra); }
+.clocks .lbl { font-size: 12px; font-weight: 700; color: var(--muted); }
+.clocks .dig { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.clocks .dn { font-size: 12px; color: var(--muted); }
+.clocks .call { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--terra) 10%, transparent); font-size: 13px; line-height: 1.45; }
+.clocks .call[hidden] { display: none; }

@@ -184,6 +184,11 @@ const UI_EN = {
   'Ainda sem a cotação do momento: valor aproximado da planilha. Abra com internet para atualizar.': 'No live rate yet: approximate spreadsheet value. Open with internet to update.',
   'Sem internet: usando a última cotação salva.': 'Offline: using the last saved rate.',
   'Cotação de {d} ({s}), atualizada em {a} às {h}.': 'Rate of {d} ({s}), updated on {a} at {h}.', '({n} dias atrás)': '({n} days ago)',
+  'Relógios': 'Clocks', 'Aqui': 'Here', 'Em casa': 'Home', 'Lá': 'There', 'ontem': 'yesterday',
+  'madrugada': 'small hours', 'manhã': 'morning', 'tarde': 'afternoon', 'noite': 'night', '{n} h de diferença': '{n} h apart',
+  'Sem um bom horário para ligar nas próximas horas.': 'No good time to call in the next hours.',
+  'Bom momento para ligar!': 'Good time to call!', 'até {h} (aí)': 'until {h} (your time)', 'em {c}: {h}': 'in {c}: {h}',
+  'Melhor hora para ligar': 'Best time to call', '(aí)': '(your time)', '{a}–{b} em {c}': '{a}–{b} in {c}',
   'Começar': 'Begin', 'preparando a música…': 'getting the music ready…', 'sem som': 'no sound', 'pular abertura': 'skip intro', 'o copiloto': 'the copilot',
   'Falta {n} dia': '{n} day to go', 'Faltam {n} dias': '{n} days to go', 'Dia {n} de {total}': 'Day {n} of {total}',
   'Que viagem! ❤️': 'What a trip! ❤️', 'Boa viagem': 'Bon voyage', 'Aproveitem!': 'Enjoy!', 'Até a próxima!': 'Until next time!',
@@ -1450,6 +1455,102 @@ document.addEventListener('click', (e) => {
   if (b) { e.preventDefault(); openConverter(b.dataset.conv); }
 });
 
+/* Relógio duplo: aqui × Brasil, com fusos reais (horário de verão europeu incluso) e a melhor hora para ligar. */
+const CITY_TZ = { london: 'Europe/London', amsterdam: 'Europe/Amsterdam', paris: 'Europe/Paris', interlaken: 'Europe/Zurich', zurich: 'Europe/Zurich' };
+const HOME_TZ = 'America/Sao_Paulo';
+const tzFmt = {};
+function zoned(ms, tz) {
+  const f = tzFmt[tz] || (tzFmt[tz] = new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }));
+  const o = {};
+  f.formatToParts(new Date(ms)).forEach((x) => { o[x.type] = x.value; });
+  return { iso: `${o.year}-${o.month}-${o.day}`, h: +o.hour % 24, m: +o.minute, s: +o.second };
+}
+function clockPlaces() {
+  const today = todayISO();
+  if (today > T.viagem.fim) return null;
+  const day = T.dias.find((x) => x.data === today);
+  const inTrip = day && day.estadia != null;
+  const st = inTrip ? T.estadias[day.estadia] : T.estadias.find((x) => x.chegada >= today) || T.estadias[T.estadias.length - 1];
+  const tz = CITY_TZ[FX.sceneKey(st.cidade)] || 'Europe/Paris';
+  const europe = { tz, name: cityName(st.cidade), flag: flagOf(st.pais) };
+  const home = { tz: HOME_TZ, name: 'Curitiba', flag: '🇧🇷' };
+  return inTrip ? { here: europe, there: home, inTrip, day } : { here: home, there: europe, inTrip, day };
+}
+const clockSvg = (cls) => `<svg class="aclock ${cls}" viewBox="-50 -50 100 100" aria-hidden="true">
+  <circle class="face" r="46"/>${Array.from({ length: 12 }, (_, i) => `<line class="tk${i % 3 ? '' : ' big'}" x1="0" y1="-40" x2="0" y2="${i % 3 ? -36 : -33}" transform="rotate(${i * 30})"/>`).join('')}
+  <line class="hh" x1="0" y1="6" x2="0" y2="-22"/><line class="mh" x1="0" y1="8" x2="0" y2="-33"/><line class="sh" x1="0" y1="10" x2="0" y2="-37"/><circle class="pin" r="2.6"/></svg>`;
+// melhor hora para ligar: no Brasil entre 8h e 22h, aí entre 7h e 23h, e fora dos passeios da agenda
+function callWindow(nowMs_, here, there, day) {
+  const busy = (z) => {
+    if (!day || z.iso !== day.data) return false;
+    const mm = z.h * 60 + z.m;
+    return day.agenda.map((i) => T.agenda[i]).some((a) => a.inicio && mm >= hmMin(a.inicio) && mm < hmMin(a.fim || a.inicio) + (a.fim ? 0 : 60));
+  };
+  const good = (ms) => {
+    const a = zoned(ms, here.tz), b = zoned(ms, there.tz);
+    const home = here.tz === HOME_TZ ? a : b, away = here.tz === HOME_TZ ? b : a;
+    return home.h >= 8 && home.h < 22 && away.h >= 7 && away.h < 23 && !busy(away);
+  };
+  const step = 15 * 60e3;
+  const t0 = Math.ceil(nowMs_ / step) * step;
+  if (good(nowMs_)) {
+    let end = t0;
+    while (good(end) && end - nowMs_ < 16 * 3600e3) end += step;
+    return { now: true, end };
+  }
+  for (let ms = t0; ms - nowMs_ < 30 * 3600e3; ms += step) {
+    if (good(ms)) {
+      let end = ms;
+      while (good(end) && end - ms < 16 * 3600e3) end += step;
+      return { now: false, start: ms, end };
+    }
+  }
+  return null;
+}
+let clockKey = '';
+function tickClocks() {
+  const box = $('#clocks');
+  if (!box) return;
+  const pl = clockPlaces();
+  if (!pl) { box.hidden = true; return; }
+  const ms = nowMs();
+  const a = zoned(ms, pl.here.tz), b = zoned(ms, pl.there.tz);
+  const hm = (z) => `${String(z.h).padStart(2, '0')}:${String(z.m).padStart(2, '0')}`;
+  const key = `${pl.here.tz}|${pl.there.tz}|${LANG}|${todayISO()}`;
+  if (key !== clockKey) {
+    clockKey = key;
+    box.hidden = false;
+    box.innerHTML = `<div class="kicker"><span>🕐 ${t('Relógios')}</span><span class="diff"></span></div>
+      <div class="pair">
+        <div class="clk here">${clockSvg('a')}<div class="lbl">${pl.here.flag} ${pl.inTrip ? t('Aqui') : t('Em casa')} · ${esc(pl.here.name)}</div><div class="dig a"></div><div class="dn a"></div></div>
+        <div class="clk there">${clockSvg('b')}<div class="lbl">${pl.there.flag} ${pl.inTrip ? t('Em casa') : t('Lá')} · ${esc(pl.there.name)}</div><div class="dig b"></div><div class="dn b"></div></div>
+      </div>
+      <div class="call"></div>`;
+  }
+  const set = (cls, z) => {
+    const svg = box.querySelector(`.aclock.${cls}`);
+    svg.querySelector('.hh').setAttribute('transform', `rotate(${(z.h % 12) * 30 + z.m * 0.5})`);
+    svg.querySelector('.mh').setAttribute('transform', `rotate(${z.m * 6 + z.s * 0.1})`);
+    svg.querySelector('.sh').setAttribute('transform', `rotate(${z.s * 6})`);
+    svg.classList.toggle('night', z.h < 6 || z.h >= 20);
+    box.querySelector(`.dig.${cls}`).textContent = hm(z);
+    const dayDiff = z.iso === a.iso ? '' : z.iso > a.iso ? ` · ${t('amanhã')}` : ` · ${t('ontem')}`;
+    box.querySelector(`.dn.${cls}`).textContent = (z.h < 6 ? `😴 ${t('madrugada')}` : z.h < 12 ? `☀️ ${t('manhã')}` : z.h < 18 ? `🌤️ ${t('tarde')}` : `🌙 ${t('noite')}`) + dayDiff;
+  };
+  set('a', a); set('b', b);
+  const off = Math.round(((b.h * 60 + b.m) - (a.h * 60 + a.m) + (b.iso > a.iso ? 1440 : b.iso < a.iso ? -1440 : 0)) / 60);
+  box.querySelector('.diff').textContent = t('{n} h de diferença', { n: Math.abs(off) });
+  box.querySelector('.call').hidden = !pl.inTrip;
+  if (pl.inTrip && (a.s === 0 || !box.querySelector('.call').textContent)) {
+    const w = callWindow(nowMs(), pl.here, pl.there, pl.inTrip ? pl.day : null);
+    const tHere = (x) => hm(zoned(x, pl.here.tz)), tThere = (x) => hm(zoned(x, pl.there.tz));
+    const famTz = pl.here.tz === HOME_TZ ? pl.here : pl.there;
+    box.querySelector('.call').innerHTML = !w ? `📞 ${t('Sem um bom horário para ligar nas próximas horas.')}`
+      : w.now ? `📞 <b>${t('Bom momento para ligar!')}</b> ${t('até {h} (aí)', { h: tHere(w.end) })} · ${t('em {c}: {h}', { c: famTz.name, h: tThere(ms) })}`
+        : `📞 ${t('Melhor hora para ligar')}: <b>${tHere(w.start)}–${tHere(w.end)}</b> ${t('(aí)')} · ${t('{a}–{b} em {c}', { a: tThere(w.start), b: tThere(w.end), c: famTz.name })}`;
+  }
+}
+
 /* Card "Agora": o que está acontecendo e o que vem a seguir, pelo relógio do celular. */
 const hmMin = (s) => { const [h, m] = String(s).slice(0, 5).split(':').map(Number); return h * 60 + (m || 0); };
 const inMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
@@ -1514,7 +1615,11 @@ let agoraKey = '';
 function tickAgora() {
   const box = $('#agora');
   if (!box) return;
-  const now = new Date(nowMs());
+  // hora da cidade onde vocês estão (mesmo que o fuso do celular não tenha mudado)
+  const dd = T.dias.find((x) => x.data === todayISO());
+  const tz = dd && dd.estadia != null ? CITY_TZ[FX.sceneKey(T.estadias[dd.estadia].cidade)] : null;
+  const z = tz ? zoned(nowMs(), tz) : null;
+  const now = z ? { getHours: () => z.h, getMinutes: () => z.m } : new Date(nowMs());
   const key = `${todayISO()} ${now.getHours()}:${now.getMinutes()} ${LANG}`;
   if (key === agoraKey) return;
   agoraKey = key;
@@ -1535,9 +1640,9 @@ function tickAgora() {
 
 function startLive() {
   clearInterval(liveTimer);
-  agoraKey = '';
-  tickLive(); tickAgora();
-  liveTimer = setInterval(() => { tickLive(); tickAgora(); }, 1000);
+  agoraKey = ''; clockKey = '';
+  tickLive(); tickAgora(); tickClocks();
+  liveTimer = setInterval(() => { tickLive(); tickAgora(); tickClocks(); }, 1000);
 }
 
 /* =========================================================
@@ -1570,6 +1675,7 @@ function viewHoje() {
         </div>
       </section>
       <section class="card live" id="live" hidden></section>
+      <section class="card clocks" id="clocks" hidden></section>
       ${convFab()}
       ${buddyCard(dica, 'Dica do dia do copiloto')}
       <div class="section"><h2>${t('Primeiro dia')}</h2>
@@ -1603,7 +1709,7 @@ function viewHoje() {
   const kicker = `<span class="flipline">${t('Dia {n} de {t}', { n: flipNum(day.n), t: flipNum(T.dias.length) })}</span>`;
   const bind = bindDayNote(day);
   return {
-    title: t('Hoje'), tab: 'hoje', html: sim + dayHero(day, kicker) + '<section class="card live" id="live" hidden></section><section class="card agora" id="agora" hidden></section>' + convFab() + buddyCard(buddyLineForDay(day)) + dayBody(day),
+    title: t('Hoje'), tab: 'hoje', html: sim + dayHero(day, kicker) + '<section class="card live" id="live" hidden></section><section class="card agora" id="agora" hidden></section><section class="card clocks" id="clocks" hidden></section>' + convFab() + buddyCard(buddyLineForDay(day)) + dayBody(day),
     after: () => { bind(); startLive(); animateHoje(); },
   };
 }
