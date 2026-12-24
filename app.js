@@ -129,6 +129,10 @@ const UI_EN = {
   'Acesso protegido': 'Protected access', 'Digite a senha da viagem. Ela é pedida só uma vez neste celular.': "Enter the trip password. You'll only be asked once on this phone.",
   'Senha': 'Password', 'Entrar': 'Enter', 'Verificando…': 'Checking…', 'Senha incorreta.': 'Wrong password.',
   'Dados da viagem não encontrados.': 'Trip data not found.',
+  // animações
+  'Toque para pular': 'Tap to skip', 'Boa viagem!': 'Have a great trip!', 'Vamos lá!': "Let's go!",
+  'Hoje começa a Europa 2027! Passaporte na mão e coração cheio. 🐾': 'Europe 2027 starts today! Passport in hand and heart full. 🐾',
+  'Bem-vindos a {c}!': 'Welcome to {c}!', 'Primeiro dia em {c}. Aproveitem cada minuto!': 'First day in {c}. Enjoy every minute!',
 };
 
 function t(s, vars) {
@@ -475,6 +479,194 @@ function buddyLineForDay(day) {
 }
 
 /* =========================================================
+   Animações: abertura com a rota, placar, copiloto e festas.
+   Quem liga "reduzir movimento" no celular vê o app sem animação.
+   ========================================================= */
+const INTRO_KEY = 'europa27-abertura';
+const FESTA_KEY = 'europa27-festa';
+const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const MAP_POS = { curitiba: [70, 400], londres: [168, 112], amsterda: [246, 84], amsterdam: [246, 84], paris: [196, 176], interlaken: [258, 262], zurique: [300, 210] };
+const MAP_LABEL = { curitiba: [0, 26, 'middle'], londres: [-12, 5, 'end'], amsterda: [12, 5, 'start'], amsterdam: [12, 5, 'start'], paris: [-12, 5, 'end'], interlaken: [-12, 20, 'end'], zurique: [12, 5, 'start'] };
+const PLANE = 'M12,0Q12,-1.6 9,-1.6L3,-1.6L-3,-10L-6,-10L-2,-1.6L-8,-1.6L-11,-5L-13,-5L-11.5,0L-13,5L-11,5L-8,1.6L-2,1.6L-6,10L-3,10L3,1.6L9,1.6Q12,1.6 12,0Z';
+let introDone = Promise.resolve();
+let hojeAnimated = false;
+
+/* Abertura: o aviãozinho desenha a rota e as cidades acendem. Uma vez por dia. */
+function playIntro() {
+  const today = todayISO();
+  if (calm() || localStorage.getItem(INTRO_KEY) === today) return Promise.resolve();
+  const stops = [{ k: 'curitiba', name: 'Curitiba' },
+    ...T.estadias.map((s) => ({ k: plain(s.cidade), name: cityName(s.cidade) })),
+    { k: 'curitiba', name: 'Curitiba' }].filter((s) => MAP_POS[s.k]);
+  if (stops.length < 3) return Promise.resolve();
+  localStorage.setItem(INTRO_KEY, today);
+
+  let path = `M${MAP_POS[stops[0].k]}`;
+  const prefixes = [];
+  for (let i = 1; i < stops.length; i++) {
+    const [x0, y0] = MAP_POS[stops[i - 1].k], [x1, y1] = MAP_POS[stops[i].k];
+    const bend = i === 1 ? -0.22 : i === stops.length - 1 ? -0.28 : 0.3;
+    const cx = (x0 + x1) / 2 - (y1 - y0) * bend, cy = (y0 + y1) / 2 + (x1 - x0) * bend;
+    path += ` Q${cx.toFixed(1)},${cy.toFixed(1)} ${x1},${y1}`;
+    prefixes.push(path);
+  }
+  const cities = stops.slice(0, -1).map((s, i) => {
+    const [x, y] = MAP_POS[s.k], [lx, ly, anchor] = MAP_LABEL[s.k];
+    return `<g class="city${i === 0 ? ' on' : ''}"><circle class="ring" cx="${x}" cy="${y}" r="6"/><circle class="dot" cx="${x}" cy="${y}" r="6"/>
+      <text x="${x + lx}" y="${y + ly}" text-anchor="${anchor}">${esc(s.name)}</text></g>`;
+  }).join('');
+  const el = document.createElement('div');
+  el.className = 'intro';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `
+    <h2>${LANG === 'en' ? 'Europe 2027' : 'Europa 2027'}</h2>
+    <div class="sub">${fmtDay(T.viagem.inicio)} – ${fmtDay(T.viagem.fim)}</div>
+    <svg viewBox="10 50 360 400"><path class="ghost" d="${path}"/><path class="trail" d="${path}"/><path class="measure" d=""/>
+      ${cities}<path class="plane" d="${PLANE}" transform="translate(${MAP_POS.curitiba})"/></svg>
+    <div class="skip">${t('Toque para pular')}</div>`;
+  document.body.appendChild(el);
+
+  const trail = el.querySelector('.trail'), plane = el.querySelector('.plane'), measure = el.querySelector('.measure');
+  const L = trail.getTotalLength();
+  const marks = prefixes.map((p) => { measure.setAttribute('d', p); return measure.getTotalLength(); });
+  const groups = el.querySelectorAll('.city');
+  trail.style.strokeDasharray = L;
+  trail.style.strokeDashoffset = L;
+  const DUR = 3000;
+  const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+
+  return new Promise((resolve) => {
+    let start = null, finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      el.classList.add('out');
+      setTimeout(() => { el.remove(); resolve(); }, 450);
+    };
+    el.addEventListener('click', finish);
+    const step = (ts) => {
+      if (finished) return;
+      if (start == null) start = ts + 500; // meio segundo só com o título
+      const p = Math.max(0, Math.min(1, (ts - start) / DUR));
+      const len = ease(p) * L;
+      trail.style.strokeDashoffset = L - len;
+      const at = trail.getPointAtLength(len);
+      const a = trail.getPointAtLength(Math.min(len, L - 1)), b = trail.getPointAtLength(Math.min(len, L - 1) + 1);
+      plane.setAttribute('transform', `translate(${at.x},${at.y}) rotate(${Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI})`);
+      marks.forEach((m, i) => {
+        const g = groups[(i + 1) % groups.length];
+        if (len >= m - 0.5 && !g.classList.contains('on')) g.classList.add('on');
+      });
+      if (p < 1) requestAnimationFrame(step); else setTimeout(finish, 900);
+    };
+    requestAnimationFrame(step);
+    setTimeout(finish, 7000); // segurança, caso o celular pause a animação
+  });
+}
+
+/* Placar de aeroporto: os números giram e param no valor certo. */
+const flipNum = (n) => `<span class="flipboard" role="img" aria-label="${n}">${String(n).split('')
+  .map((c) => `<span class="flip" aria-hidden="true">${c}</span>`).join('')}</span>`;
+function runFlips(root) {
+  root.querySelectorAll('.flip').forEach((cell, i) => {
+    const final = cell.textContent;
+    const stopAt = performance.now() + 500 + i * 170;
+    const tick = () => {
+      if (!cell.isConnected) return;
+      const done = performance.now() >= stopAt;
+      cell.textContent = done ? final : String(Math.floor(Math.random() * 10));
+      cell.classList.remove('tick', 'land');
+      void cell.offsetWidth; // reinicia a animação CSS
+      cell.classList.add(done ? 'land' : 'tick');
+      if (!done) setTimeout(tick, 80);
+    };
+    tick();
+  });
+}
+
+/* Festas: confete no embarque e no primeiro dia em cada cidade (uma vez por dia). */
+const flagOf = (pais) => {
+  const p = plain(pais);
+  if (/reino|ingl|united|england/.test(p)) return '🇬🇧';
+  if (/holand|paises baixos|nether/.test(p)) return '🇳🇱';
+  if (/fran/.test(p)) return '🇫🇷';
+  if (/sui|switz/.test(p)) return '🇨🇭';
+  return '🎉';
+};
+function festaFor(day) {
+  if (day.data === T.viagem.inicio) {
+    return { emoji: '✈️', title: t('Boa viagem!'), sub: t('Hoje começa a Europa 2027! Passaporte na mão e coração cheio. 🐾') };
+  }
+  if (day.checkin != null) {
+    const s = T.estadias[day.checkin];
+    const c = cityName(s.cidade);
+    return { emoji: flagOf(s.pais), title: t('Bem-vindos a {c}!', { c }), sub: t('Primeiro dia em {c}. Aproveitem cada minuto!', { c }) };
+  }
+  return null;
+}
+function maybeFesta(day) {
+  const f = festaFor(day);
+  if (!f || localStorage.getItem(FESTA_KEY) === day.data) return;
+  localStorage.setItem(FESTA_KEY, day.data);
+  const el = document.createElement('div');
+  el.className = 'festa';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', f.title);
+  el.innerHTML = `<div class="card"><div class="emoji">${f.emoji}</div><h2>${esc(f.title)}</h2>
+    <p class="muted">${esc(f.sub)}</p><button class="btn primary block" type="button">${t('Vamos lá!')}</button></div>`;
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 350); };
+  el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('button')) close(); });
+  document.body.appendChild(el);
+  confetti(el);
+}
+function confetti(host) {
+  if (calm()) return;
+  const cv = document.createElement('canvas');
+  host.appendChild(cv);
+  const W = innerWidth, H = innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const colors = ['#c4553a', '#f2c14e', '#2f7a4d', '#8fb8e3', '#ffffff', '#24507a', '#e2876f'];
+  const ps = Array.from({ length: 160 }, () => ({
+    x: W / 2 + (Math.random() - 0.5) * W * 0.3, y: H * 0.38,
+    vx: (Math.random() - 0.5) * 13, vy: -Math.random() * 15 - 4,
+    r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+    w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, c: colors[(Math.random() * colors.length) | 0],
+  }));
+  const t0 = performance.now();
+  const frame = (now) => {
+    const sec = (now - t0) / 1000;
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalAlpha = Math.max(0, 1 - Math.max(0, sec - 3));
+    ps.forEach((p) => {
+      p.vy += 0.35; p.vx *= 0.99; p.vy *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2)) + 1);
+      ctx.restore();
+    });
+    if (sec < 4 && cv.isConnected) requestAnimationFrame(frame); else cv.remove();
+  };
+  requestAnimationFrame(frame);
+}
+
+/* Na tela Hoje: placar e copiloto animam na primeira vez que o app abre; festa se for dia especial. */
+function animateHoje(day) {
+  introDone.then(() => {
+    const view = $('#view');
+    if (!hojeAnimated && !calm()) {
+      runFlips(view);
+      const b = view.querySelector('.buddy');
+      if (b) b.classList.add('pop');
+    }
+    hojeAnimated = true;
+    const name = location.hash.replace(/^#\/?/, '').split('/')[0];
+    if (day && (name === '' || name === 'hoje')) maybeFesta(day);
+  });
+}
+
+/* =========================================================
    Telas
    ========================================================= */
 function viewHoje() {
@@ -493,7 +685,7 @@ function viewHoje() {
       html: `${sim}
       <section class="hero">
         <div class="kicker">${t('Faltam')}</div>
-        <div class="big">${left}</div>
+        <div class="big">${flipNum(left)}</div>
         <div class="sub">${t(left === 1 ? 'dia para a viagem' : 'dias para a viagem')}</div>
         <div class="route">Curitiba <span class="arrow">→</span> ${cities.map(esc).join(' <span class="arrow">→</span> ')} <span class="arrow">→</span> Curitiba</div>
         <div class="meta">
@@ -516,6 +708,7 @@ function viewHoje() {
           <h3>${plural(pending.length, '{n} tarefa pendente', '{n} tarefas pendentes')}</h3>
           <p class="small muted">${t('Próxima: {t}', { t: esc(d(pending[0].tarefa)) })}${pending[0].limite ? ` · ${t('até {d}', { d: fmtDay(pending[0].limite) })}` : ''}</p>
         </a></div>` : ''}`,
+      after: () => animateHoje(null),
     };
   }
   if (today > fim) {
@@ -526,10 +719,16 @@ function viewHoje() {
       <div class="sub">${fmtDayWeek(inicio)} – ${fmtDayWeek(fim)} · ${t('{n} cidades', { n: cities.length })}</div></section>
       ${buddyCard(t('Que viagem! Agora é hora de relembrar tudo no diário. Eu quero ouvir cada história! 🐶'))}
       <div class="section"><a class="btn primary block" href="#/notas">${t('Ver o diário da viagem')}</a></div>`,
+      after: () => animateHoje(null),
     };
   }
   const day = T.dias.find((x) => x.data === today);
-  return { title: t('Hoje'), tab: 'hoje', html: sim + dayHero(day) + buddyCard(buddyLineForDay(day)) + dayBody(day), after: bindDayNote(day) };
+  const kicker = `<span class="flipline">${t('Dia {n} de {t}', { n: flipNum(day.n), t: flipNum(T.dias.length) })}</span>`;
+  const bind = bindDayNote(day);
+  return {
+    title: t('Hoje'), tab: 'hoje', html: sim + dayHero(day, kicker) + buddyCard(buddyLineForDay(day)) + dayBody(day),
+    after: () => { bind(); animateHoje(day); },
+  };
 }
 
 function viewRoteiro() {
@@ -1118,6 +1317,7 @@ function refreshIfDayChanged() {
   const day = todayISO();
   if (day === renderedDay) return;
   renderedDay = day;
+  hojeAnimated = false; // dia novo: o placar gira de novo
   const name = location.hash.replace(/^#\/?/, '').split('/')[0];
   if (DATE_VIEWS.includes(name)) render();
 }
@@ -1135,7 +1335,16 @@ unlock().then((data) => {
   };
   document.body.classList.remove('locked');
   window.addEventListener('hashchange', render);
+  introDone = playIntro();
   render();
+  // toque no desenho: o copiloto dá um pulinho
+  document.addEventListener('click', (e) => {
+    const img = e.target.closest && e.target.closest('.buddy img');
+    if (!img || calm()) return;
+    img.classList.remove('hop');
+    void img.offsetWidth;
+    img.classList.add('hop');
+  });
   document.addEventListener('visibilitychange', refreshIfDayChanged);
   window.addEventListener('pageshow', refreshIfDayChanged);
   window.addEventListener('focus', refreshIfDayChanged);
