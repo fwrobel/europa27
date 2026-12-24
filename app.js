@@ -165,6 +165,11 @@ const UI_EN = {
   'Faltam {t}': '{t} to go', 'Agora: {v} {a} → {b}': 'Now: {v} {a} → {b}', 'Conexão em {c} · próximo voo {v} às {h}': 'Layover in {c} · next flight {v} at {h}',
   'Agora em {c}: {h}': 'Now in {c}: {h}', 'Bem-vindos a {c}! Hora local: {h}': 'Welcome to {c}! Local time: {h}',
   'Voo internacional: cheguem ao aeroporto 3 h antes. Passaportes e ETA à mão! 🛂': 'International flight: get to the airport 3 h early. Passports and ETA handy! 🛂',
+  'Psiu…': 'Psst…', 'Algo está prestes a decolar.': 'Something is about to take off.',
+  'Aumente o volume, coloque o fone se quiser,': 'Turn up the volume, put on headphones if you like,', 'e toque para começar.': 'and tap to begin.',
+  'Começar': 'Begin', 'sem som': 'no sound', 'pular abertura': 'skip intro', 'o copiloto': 'the copilot',
+  'Falta {n} dia': '{n} day to go', 'Faltam {n} dias': '{n} days to go', 'Dia {n} de {total}': 'Day {n} of {total}',
+  'Que viagem! ❤️': 'What a trip! ❤️', 'Boa viagem': 'Bon voyage', 'Aproveitem!': 'Enjoy!', 'Até a próxima!': 'Until next time!',
   'Sacuda o celular e veja o que acontece. 📳': 'Shake your phone and see what happens. 📳', '📳 Ativar “sacudir” no iPhone': '📳 Turn on “shake” on iPhone',
 };
 
@@ -526,13 +531,91 @@ let introDone = Promise.resolve();
 let hojeAnimated = false;
 
 /* Abertura: o aviãozinho desenha a rota e as cidades acendem. Toda vez que o app abre. */
-function playIntro() {
-  if (calm()) return Promise.resolve();
+/* =========================================================
+   Abertura: tela misteriosa (o toque libera o som) + 15 s no ritmo da música.
+   Tudo segue o relógio do áudio; as batidas são lidas do próprio trecho (FX.analyze).
+   ========================================================= */
+const INTRO_EMOJI = { curitiba: '🛫', londres: '💂', amsterda: '🌷', amsterdam: '🌷', paris: '🗼', interlaken: '🏔️', zurique: '🍫' };
+const INTRO_LEN = 15;
+
+function introGate() {
+  return new Promise((resolve) => {
+    const el = document.createElement('div');
+    el.className = 'gate';
+    el.setAttribute('role', 'dialog');
+    el.innerHTML = `
+      <div class="nebula"></div><div class="radar"></div>
+      <div class="lines">
+        <p class="ln l1">${t('Psiu…')} 🤫</p>
+        <p class="ln l2">${t('Algo está prestes a decolar.')}</p>
+        <p class="ln l3">${t('Aumente o volume, coloque o fone se quiser,')}<br>${t('e toque para começar.')}</p>
+      </div>
+      <button type="button" class="go"><span>🎧</span> ${t('Começar')}</button>
+      <div class="alt"><button type="button" class="mute">${t('sem som')}</button> · <button type="button" class="skipall">${t('pular abertura')}</button></div>`;
+    document.body.appendChild(el);
+    const done = (choice) => {
+      el.classList.add('out');
+      setTimeout(() => el.remove(), 600);
+      resolve(choice);
+    };
+    el.querySelector('.go').addEventListener('click', () => {
+      FX.setSound(true);
+      FX.session('playback');
+      FX.resume(); // precisa ser aqui, dentro do toque
+      done('som');
+    });
+    el.querySelector('.mute').addEventListener('click', () => done('mudo'));
+    el.querySelector('.skipall').addEventListener('click', () => done('pular'));
+  });
+}
+
+function starfield(canvas, getSpeed) {
+  const g = canvas.getContext('2d');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  let W = 0, H = 0;
+  const size = () => { W = canvas.width = innerWidth * dpr; H = canvas.height = innerHeight * dpr; };
+  size();
+  const stars = Array.from({ length: 160 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }));
+  let on = true, prev = performance.now();
+  const frame = (now) => {
+    if (!on) return;
+    const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    const v = getSpeed();
+    g.fillStyle = 'rgba(3,6,18,0.35)';
+    g.fillRect(0, 0, W, H);
+    const cx = W / 2, cy = H * 0.45, f = Math.min(W, H) * 0.5;
+    for (const st of stars) {
+      const z0 = st.z;
+      st.z -= dt * v;
+      if (st.z <= 0.02) { st.x = Math.random() * 2 - 1; st.y = Math.random() * 2 - 1; st.z = 1; continue; }
+      const x1 = cx + (st.x / st.z) * f, y1 = cy + (st.y / st.z) * f;
+      const x0 = cx + (st.x / z0) * f, y0 = cy + (st.y / z0) * f;
+      const b = Math.min(1, (1 - st.z) * 1.4);
+      g.strokeStyle = `rgba(${200 + 55 * b | 0},${215 + 40 * b | 0},255,${b})`;
+      g.lineWidth = (0.6 + 1.8 * (1 - st.z)) * dpr;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  return () => { on = false; };
+}
+
+async function playIntro() {
+  if (calm()) return;
   const stops = [{ k: 'curitiba', name: 'Curitiba' },
     ...T.estadias.map((s) => ({ k: plain(s.cidade), name: cityName(s.cidade) })),
     { k: 'curitiba', name: 'Curitiba' }].filter((s) => MAP_POS[s.k]);
-  if (stops.length < 3) return Promise.resolve();
+  if (stops.length < 3) return;
 
+  // a música começa a carregar enquanto a tela misteriosa aparece
+  const musicBuf = T.intro ? docBytes(T.intro.id).then((b) => FX.decode(b)).catch(() => null) : Promise.resolve(null);
+  const choice = T.intro ? await introGate() : 'mudo';
+  if (choice === 'pular') { FX.session('ambient'); return; }
+  const buf = await Promise.race([musicBuf, new Promise((r) => setTimeout(() => r(null), 2500))]);
+  const beat = buf ? FX.analyze(buf) : null;
+
+  /* ---- monta a cena */
   let path = `M${MAP_POS[stops[0].k]}`;
   const prefixes = [];
   for (let i = 1; i < stops.length; i++) {
@@ -542,108 +625,143 @@ function playIntro() {
     path += ` Q${cx.toFixed(1)},${cy.toFixed(1)} ${x1},${y1}`;
     prefixes.push(path);
   }
-  const cities = stops.slice(0, -1).map((s, i) => {
-    const [x, y] = MAP_POS[s.k], [lx, ly, anchor] = MAP_LABEL[s.k];
-    return `<g class="city${i === 0 ? ' on' : ''}"><circle class="ring" cx="${x}" cy="${y}" r="6"/><circle class="dot" cx="${x}" cy="${y}" r="6"/>
-      <text x="${x + lx}" y="${y + ly}" text-anchor="${anchor}">${esc(s.name)}</text></g>`;
+  const cities = stops.slice(0, -1).map((st, i) => {
+    const [x, y] = MAP_POS[st.k], [lx, ly, anchor] = MAP_LABEL[st.k];
+    return `<g class="city"><circle class="ring" cx="${x}" cy="${y}" r="6"/><circle class="dot" cx="${x}" cy="${y}" r="6"/>
+      <text x="${x + lx}" y="${y + ly}" text-anchor="${anchor}">${esc(st.name)}</text></g>`;
   }).join('');
+  const title = LANG === 'en' ? 'EUROPE 2027' : 'EUROPA 2027';
+  const people = (T.eta || []).map((e) => e.pessoa).filter(Boolean);
+  const today = todayISO();
+  const left = diffDays(today, T.viagem.inicio);
+  const dayIdx = T.dias.findIndex((d) => d.data === today);
+  const status = left > 0 ? t(left === 1 ? 'Falta {n} dia' : 'Faltam {n} dias', { n: left })
+    : dayIdx >= 0 ? t('Dia {n} de {total}', { n: dayIdx + 1, total: T.dias.length }) : t('Que viagem! ❤️');
+  const finale = left > 0 ? t('Boa viagem') + ' ✈️' : dayIdx >= 0 ? t('Aproveitem!') + ' ✨' : t('Até a próxima!') + ' 🌍';
+
   const el = document.createElement('div');
-  el.className = 'intro';
+  el.className = 'intro v2';
   el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-label', LANG === 'en' ? 'Europe 2027' : 'Europa 2027');
+  el.setAttribute('aria-label', title);
   el.innerHTML = `
-    <h2>${LANG === 'en' ? 'Europe 2027' : 'Europa 2027'}</h2>
-    <div class="sub">${fmtDay(T.viagem.inicio)} – ${fmtDay(T.viagem.fim)}</div>
-    <svg viewBox="10 50 360 400"><path class="ghost" d="${path}"/><path class="trail" d="${path}"/><path class="measure" d=""/>
-      ${cities}<path class="plane" d="${PLANE}" transform="translate(${MAP_POS.curitiba})"/></svg>
-    <button type="button" class="snd"></button>
+    <canvas class="stars"></canvas><div class="glow"></div><div class="flash"></div>
+    <section class="sc sc-title">
+      <h2>${[...title].map((c) => `<span class="lt">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h2>
+      <div class="sub">${fmtDay(T.viagem.inicio)} – ${fmtDay(T.viagem.fim)}</div>
+    </section>
+    <section class="sc sc-map">
+      <svg viewBox="10 50 360 400"><path class="ghost" d="${path}"/><path class="trail" d="${path}"/><path class="measure" d=""/>
+        ${cities}<path class="plane" d="${PLANE}" transform="translate(${MAP_POS.curitiba})"/></svg>
+      <div class="citycard"><div class="em"></div><div class="nm"></div></div>
+    </section>
+    <section class="sc sc-us">
+      ${T.foto ? `<div class="ph"><img src="${T.foto}" alt=""></div>` : ''}
+      <div class="names">${esc(people.length ? people.join(' & ') : t('Viajantes'))}</div>
+      <div class="co">+ ${t('o copiloto')} 🐾</div>
+      <div class="st">${esc(status)}</div>
+    </section>
+    <section class="sc sc-end"><h2>${esc(finale)}</h2></section>
     <button type="button" class="skip">${t('Pular')} ›</button>`;
   document.body.appendChild(el);
 
-  const trail = el.querySelector('.trail'), plane = el.querySelector('.plane'), measure = el.querySelector('.measure');
+  const $$ = (q) => el.querySelector(q);
+  const trail = $$('.trail'), plane = $$('.plane'), measure = $$('.measure');
   const L = trail.getTotalLength();
-  const marks = prefixes.map((p) => { measure.setAttribute('d', p); return measure.getTotalLength(); });
+  const marks = [0, ...prefixes.map((pp) => { measure.setAttribute('d', pp); return measure.getTotalLength(); })];
   const groups = el.querySelectorAll('.city');
   trail.style.strokeDasharray = L;
   trail.style.strokeDashoffset = L;
-  const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
-  /* Música da abertura (trecho criptografado, como os PDFs). Se o celular ainda não liberou o som,
-     ela começa no primeiro toque na tela durante a abertura. */
-  const MUSIC_LEN = 9000;
-  const musicBuf = T.intro && FX.soundOn()
-    ? docBytes(T.intro.id).then((b) => FX.decode(b)).catch(() => null) : Promise.resolve(null);
-  let music = null, musicAt = 0, buf = null;
-  const sfx = (name, ...args) => { if (!music) FX.play(name, ...args); };
+  /* ---- relógio: o do áudio (se tocar) ou o do celular */
+  const music = choice === 'som' && buf ? FX.playBuffer(buf, 1.5) : null;
+  if (!music) FX.session('ambient');
+  const t0 = performance.now();
+  const now = () => (music ? Math.max(0, music.time()) : (performance.now() - t0) / 1000);
+  const onsets = beat ? beat.onsets : Array.from({ length: 30 }, (_, i) => ({ t: 0.5 + i * 0.5, s: i % 2 ? 0.5 : 0.9 }));
+  const pulseAt = (x) => (beat ? beat.at(x) : Math.max(0, 1 - ((x % 0.5) / 0.25)) * 0.8);
+  // encaixa um instante na batida mais próxima (se houver uma perto)
+  const snap = (x, w = 0.18) => {
+    let best = x, d = w;
+    for (const o of onsets) { const dd = Math.abs(o.t - x); if (dd < d) { d = dd; best = o.t; } }
+    return best;
+  };
+
+  /* ---- roteiro (segundos) */
+  const ev = [];
+  const at = (x, fn) => ev.push({ t: x, fn });
+  const scene = (name) => el.querySelectorAll('.sc').forEach((x) => x.classList.toggle('on', x.classList.contains(name)));
+  at(0, () => scene('sc-title'));
+  const letters = el.querySelectorAll('.lt');
+  letters.forEach((lt, i) => at(snap(0.35 + i * 0.22, 0.09), () => lt.classList.add('on')));
+  at(snap(2.85), () => $$('.sc-title').classList.add('subon'));
+  at(snap(3.5), () => scene('sc-map'));
+  const N = stops.length;
+  const arrive = [snap(3.7)];
+  for (let i = 1; i < N; i++) arrive.push(snap(3.9 + i * (6.0 / (N - 1)), 0.22));
+  const card = $$('.citycard');
+  stops.forEach((st, i) => at(arrive[i], () => {
+    const g = groups[i % groups.length];
+    g.classList.remove('on'); void g.getBBox(); g.classList.add('on');
+    card.querySelector('.em').textContent = i === N - 1 ? '🏡' : INTRO_EMOJI[st.k] || '📍';
+    card.querySelector('.nm').textContent = st.name;
+    card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
+  }));
+  const usAt = snap(10.3);
+  at(usAt, () => scene('sc-us'));
+  let bursts = 0;
+  onsets.filter((o) => o.t > usAt + 0.3 && o.t < 12.4 && o.s > 0.7).forEach((o) => at(o.t, () => {
+    if (bursts++ < 3) FX.burst({ emoji: ['✨', '⭐', '💛', '🐾'], count: 18 });
+  }));
+  const endAt = snap(12.7);
+  at(endAt, () => { scene('sc-end'); if (music) music.stop(INTRO_LEN - endAt - 0.1); });
+  onsets.forEach((o) => { if (o.s > 0.45) at(o.t, () => kick(o.s)); });
+  ev.sort((p, q) => p.t - q.t);
+
+  const flash = $$('.flash');
+  let boost = 0;
+  function kick(s) {
+    boost = Math.max(boost, s);
+    flash.style.opacity = (0.12 + 0.22 * s).toFixed(2);
+    requestAnimationFrame(() => { flash.style.opacity = 0; });
+  }
+  let pulse = 0;
+  const stopStars = starfield($$('.stars'), () => 0.35 + pulse * 1.4 + boost * 2.2);
 
   return new Promise((resolve) => {
-    let start = null, finished = false, endTimer = null, DUR = 3000;
+    let finished = false, k = 0;
     const finish = (fast) => {
       if (finished) return;
       finished = true;
-      clearTimeout(endTimer);
-      if (music) music.stop(fast === true ? 0.6 : 1.6);
+      if (music) music.stop(fast ? 0.6 : 0.3);
+      FX.session('ambient');
       el.classList.add('out');
-      setTimeout(() => { el.remove(); resolve(); }, 450);
+      setTimeout(() => { stopStars(); el.remove(); resolve(); }, 600);
     };
-    const endAt = (ms) => { clearTimeout(endTimer); endTimer = setTimeout(finish, ms); };
-    const startMusic = () => {
-      if (music || finished || !buf || !FX.ready()) return;
-      music = FX.playBuffer(buf, 0.5);
-      if (!music) return;
-      musicAt = performance.now();
-      endAt(MUSIC_LEN - 800); // fecha com fade de 1,6 s, antes do trecho acabar
-      label();
-    };
-    el.querySelector('.skip').addEventListener('click', () => finish(true));
-    const snd = el.querySelector('.snd');
-    const label = () => { snd.textContent = !FX.soundOn() ? '🔇' : FX.ready() ? (music ? '🎵' : '🔊') : `🔈 ${t('Ativar som')}`; };
-    label();
-    snd.addEventListener('click', () => {
-      if (FX.soundOn() && !FX.ready()) FX.resume().then(() => { startMusic(); if (!music) FX.play('whoosh'); label(); });
-      else {
-        FX.setSound(!FX.soundOn());
-        if (!FX.soundOn() && music) { music.stop(0.3); music = null; endAt(1200); }
-        else if (FX.soundOn()) FX.resume().then(startMusic);
-      }
-      setTimeout(label, 80);
-    });
-    el.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.skip, .snd')) return;
-      FX.resume().then(() => { startMusic(); label(); });
-    });
-    let flying = false;
-    const step = (ts) => {
+    $$('.skip').addEventListener('click', () => finish(true));
+    const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+    const tick = () => {
       if (finished) return;
-      if (start == null) start = ts + 500; // meio segundo só com o título
-      const p = Math.max(0, Math.min(1, (ts - start) / DUR));
-      if (p > 0 && !flying) { flying = true; sfx('whoosh'); }
-      const len = ease(p) * L;
-      trail.style.strokeDashoffset = L - len;
-      const at = trail.getPointAtLength(len);
-      const a = trail.getPointAtLength(Math.min(len, L - 1)), b = trail.getPointAtLength(Math.min(len, L - 1) + 1);
-      plane.setAttribute('transform', `translate(${at.x},${at.y}) rotate(${Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI})`);
-      marks.forEach((m, i) => {
-        const g = groups[(i + 1) % groups.length];
-        if (len >= m - 0.5 && !g.classList.contains('on')) { g.classList.add('on'); sfx('ping', i); }
-      });
-      if (p < 1) requestAnimationFrame(step);
-      else if (!el.dataset.end) {
-        el.dataset.end = '1';
-        sfx('chime');
-        // com música, a abertura espera o trecho terminar (com fade); sem música, fecha logo
-        if (!music) endAt(900);
+      const x = now();
+      while (k < ev.length && ev[k].t <= x) ev[k++].fn();
+      pulse = pulse * 0.6 + pulseAt(x) * 0.4;
+      boost *= 0.9;
+      el.style.setProperty('--p', pulse.toFixed(3));
+      // avião: de cidade em cidade, chegando na batida
+      if (x >= arrive[0]) {
+        let i = 1;
+        while (i < N - 1 && x > arrive[i]) i++;
+        const seg = Math.max(0, Math.min(1, (x - arrive[i - 1]) / (arrive[i] - arrive[i - 1])));
+        const len = Math.min(L, marks[i - 1] + (marks[i] - marks[i - 1]) * ease(seg));
+        trail.style.strokeDashoffset = L - len;
+        const pt = trail.getPointAtLength(len);
+        const a1 = trail.getPointAtLength(Math.min(len, L - 1)), b1 = trail.getPointAtLength(Math.min(len, L - 1) + 1);
+        plane.setAttribute('transform', `translate(${pt.x},${pt.y}) rotate(${Math.atan2(b1.y - a1.y, b1.x - a1.x) * 180 / Math.PI}) scale(${1 + pulse * 0.25})`);
       }
+      if (x >= INTRO_LEN) { finish(); return; }
+      requestAnimationFrame(tick);
     };
-    endAt(7000); // segurança, caso o celular pause a animação
-    // espera a música carregar (no máximo 0,8 s) para o avião voar no ritmo dela
-    Promise.race([musicBuf, new Promise((r) => setTimeout(() => r(null), 800))]).then((b) => {
-      buf = b;
-      musicBuf.then((late) => { buf = buf || late; });
-      startMusic();
-      if (music) DUR = 6200;
-      requestAnimationFrame(step);
-    });
+    requestAnimationFrame(tick);
+    setTimeout(() => finish(), (INTRO_LEN + 4) * 1000); // segurança, caso o celular pause a animação
   });
 }
 

@@ -217,26 +217,66 @@ const FX = (() => {
   }
   function playBuffer(buf, fadeIn = 0.4) {
     if (!buf || !ready()) return null;
-    const now = ctx.currentTime;
+    const now = ctx.currentTime + 0.05;
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = buf;
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(0.85, now + fadeIn);
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(0.9, now + fadeIn);
     src.connect(g); g.connect(ctx.destination);
     src.start(now);
     let stopped = false;
     return {
+      time: () => ctx.currentTime - now, // segundos desde o início do trecho (relógio do áudio)
       stop(fade = 1.5) {
         if (stopped) return;
         stopped = true;
         const t0 = ctx.currentTime;
         g.gain.cancelScheduledValues(t0);
-        g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), t0);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + fade);
+        g.gain.setValueAtTime(g.gain.value, t0);
+        g.gain.linearRampToValueAtTime(0, t0 + fade);
         src.stop(t0 + fade + 0.05);
       },
     };
   }
+  /* Ritmo: lê o áudio e devolve a "energia dos graves" (para pulsar) e os instantes das batidas. */
+  function analyze(buf) {
+    const sr = buf.sampleRate, hop = 512, dt = hop / sr;
+    const chs = [];
+    for (let c = 0; c < buf.numberOfChannels; c++) chs.push(buf.getChannelData(c));
+    const n = Math.floor(buf.length / hop);
+    const env = new Float32Array(n);
+    const a = Math.exp(-2 * Math.PI * 160 / sr); // passa-baixa ~160 Hz: bumbo e baixo
+    let y = 0;
+    for (let i = 0; i < n; i++) {
+      let e = 0;
+      for (let k = i * hop, end = k + hop; k < end; k++) {
+        let s = 0;
+        for (const ch of chs) s += ch[k];
+        y = (1 - a) * (s / chs.length) + a * y;
+        e += y * y;
+      }
+      env[i] = Math.sqrt(e / hop);
+    }
+    const sorted = Array.from(env).sort((p, q) => p - q);
+    const top = sorted[Math.floor(sorted.length * 0.97)] || 1;
+    for (let i = 0; i < n; i++) env[i] = Math.min(1, env[i] / top);
+    const onsets = [];
+    const win = Math.round(0.4 / dt);
+    let last = -1;
+    for (let i = 2; i < n - 1; i++) {
+      let avg = 0;
+      for (let j = Math.max(0, i - win); j < i; j++) avg += env[j];
+      avg /= Math.max(1, Math.min(win, i));
+      const rise = env[i] - env[i - 2];
+      if (env[i] > 0.3 && env[i] >= env[i + 1] && env[i] > avg * 1.25 && rise > 0.08 && (last < 0 || (i - last) * dt > 0.2)) {
+        onsets.push({ t: i * dt, s: env[i] });
+        last = i;
+      }
+    }
+    return { env, dt, onsets, at: (t) => env[Math.max(0, Math.min(n - 1, Math.round(t / dt)))] || 0 };
+  }
+  // No iPhone: "playback" toca mesmo no silencioso (só depois de um toque pedindo som); "ambient" respeita.
+  const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* sem suporte */ } };
   function setSound(on) {
     localStorage.setItem(PREF, on ? 'on' : 'off');
     if (on) unlock();
@@ -528,5 +568,5 @@ const FX = (() => {
       <svg class="skyline" viewBox="0 0 360 90" preserveAspectRatio="xMidYMax meet">${(SKYLINE[kind] || SKYLINE.home)()}</svg></div>`;
   }
 
-  return { play, soundOn, setSound, ready, resume, decode, playBuffer, buzz, burst, burstAt, rain, snow, fireworks, paws, dogRun, scene, sceneKey, timeOfDay, calm };
+  return { play, soundOn, setSound, ready, resume, decode, playBuffer, analyze, session, buzz, burst, burstAt, rain, snow, fireworks, paws, dogRun, scene, sceneKey, timeOfDay, calm };
 })();
