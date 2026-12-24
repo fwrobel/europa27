@@ -167,7 +167,7 @@ const UI_EN = {
   'Voo internacional: cheguem ao aeroporto 3 h antes. Passaportes e ETA à mão! 🛂': 'International flight: get to the airport 3 h early. Passports and ETA handy! 🛂',
   'Psiu…': 'Psst…', 'Algo está prestes a decolar.': 'Something is about to take off.',
   'Aumente o volume, coloque o fone se quiser,': 'Turn up the volume, put on headphones if you like,', 'e toque para começar.': 'and tap to begin.',
-  'Começar': 'Begin', 'sem som': 'no sound', 'pular abertura': 'skip intro', 'o copiloto': 'the copilot',
+  'Começar': 'Begin', 'preparando a música…': 'getting the music ready…', 'sem som': 'no sound', 'pular abertura': 'skip intro', 'o copiloto': 'the copilot',
   'Falta {n} dia': '{n} day to go', 'Faltam {n} dias': '{n} days to go', 'Dia {n} de {total}': 'Day {n} of {total}',
   'Que viagem! ❤️': 'What a trip! ❤️', 'Boa viagem': 'Bon voyage', 'Aproveitem!': 'Enjoy!', 'Até a próxima!': 'Until next time!',
   'Sacuda o celular e veja o que acontece. 📳': 'Shake your phone and see what happens. 📳', '📳 Ativar “sacudir” no iPhone': '📳 Turn on “shake” on iPhone',
@@ -538,7 +538,7 @@ let hojeAnimated = false;
 const INTRO_EMOJI = { curitiba: '🛫', londres: '💂', amsterda: '🌷', amsterdam: '🌷', paris: '🗼', interlaken: '🏔️', zurique: '🍫' };
 const INTRO_LEN = 15;
 
-function introGate() {
+function introGate(musicReady) {
   return new Promise((resolve) => {
     const el = document.createElement('div');
     el.className = 'gate';
@@ -558,12 +558,19 @@ function introGate() {
       setTimeout(() => el.remove(), 600);
       resolve(choice);
     };
-    el.querySelector('.go').addEventListener('click', () => {
+    const go = el.querySelector('.go');
+    go.addEventListener('click', () => {
+      if (go.disabled) return;
       FX.setSound(true);
       FX.session('playback');
-      FX.resume(); // precisa ser aqui, dentro do toque
-      done('som');
-    });
+      FX.unmute(); // precisa ser aqui, dentro do toque (iPhone no silencioso)
+      FX.resume();
+      go.disabled = true;
+      go.classList.add('wait');
+      go.innerHTML = `<span>🎶</span> ${t('preparando a música…')}`;
+      // espera a música baixar (primeira vez com internet lenta), no máximo 15 s
+      Promise.race([musicReady, new Promise((r) => setTimeout(r, 15000))]).then(() => done('som'));
+    }, { once: false });
     el.querySelector('.mute').addEventListener('click', () => done('mudo'));
     el.querySelector('.skipall').addEventListener('click', () => done('pular'));
   });
@@ -609,10 +616,13 @@ async function playIntro() {
   if (stops.length < 3) return;
 
   // a música começa a carregar enquanto a tela misteriosa aparece
-  const musicBuf = T.intro ? docBytes(T.intro.id).then((b) => FX.decode(b)).catch(() => null) : Promise.resolve(null);
-  const choice = T.intro ? await introGate() : 'mudo';
-  if (choice === 'pular') { FX.session('ambient'); return; }
-  const buf = await Promise.race([musicBuf, new Promise((r) => setTimeout(() => r(null), 2500))]);
+  const musicData = T.intro
+    ? docBytes(T.intro.id).then(async (bytes) => ({ bytes, buf: await FX.decode(bytes) })).catch(() => null)
+    : Promise.resolve(null);
+  const choice = T.intro ? await introGate(musicData) : 'mudo';
+  if (choice === 'pular') { FX.session('ambient'); FX.release(); return; }
+  const md = await Promise.race([musicData, new Promise((r) => setTimeout(() => r(null), choice === 'som' ? 300 : 2500))]);
+  const buf = md && md.buf;
   const beat = buf ? FX.analyze(buf) : null;
 
   /* ---- monta a cena */
@@ -673,8 +683,9 @@ async function playIntro() {
   trail.style.strokeDashoffset = L;
 
   /* ---- relógio: o do áudio (se tocar) ou o do celular */
-  const music = choice === 'som' && buf ? FX.playBuffer(buf, 1.5) : null;
-  if (!music) FX.session('ambient');
+  // toca pelo motor de áudio (com batidas); se o celular não decodificar, pelo player do próprio celular
+  const music = choice === 'som' && md ? (buf && FX.playBuffer(buf, 1.5)) || FX.playMedia(md.bytes, 1.5) : null;
+  if (!music) { FX.session('ambient'); FX.release(); }
   const t0 = performance.now();
   const now = () => (music ? Math.max(0, music.time()) : (performance.now() - t0) / 1000);
   const onsets = beat ? beat.onsets : Array.from({ length: 30 }, (_, i) => ({ t: 0.5 + i * 0.5, s: i % 2 ? 0.5 : 0.9 }));
@@ -734,6 +745,7 @@ async function playIntro() {
       finished = true;
       if (music) music.stop(fast ? 0.6 : 0.3);
       FX.session('ambient');
+      setTimeout(() => FX.release(), 900);
       el.classList.add('out');
       setTimeout(() => { stopStars(); el.remove(); resolve(); }, 600);
     };

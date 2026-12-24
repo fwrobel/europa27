@@ -211,8 +211,11 @@ const FX = (() => {
     if (!c) return Promise.resolve(null);
     const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     return new Promise((res) => {
-      const p = c.decodeAudioData(ab, res, () => res(null)); // forma antiga (Safari) e nova
-      if (p && p.then) p.then(res, () => res(null));
+      setTimeout(() => res(null), 8000);
+      try {
+        const p = c.decodeAudioData(ab, res, () => res(null)); // forma antiga (Safari) e nova
+        if (p && p.then) p.then(res, () => res(null));
+      } catch (e) { res(null); }
     });
   }
   function playBuffer(buf, fadeIn = 0.4) {
@@ -236,6 +239,58 @@ const FX = (() => {
         g.gain.linearRampToValueAtTime(0, t0 + fade);
         src.stop(t0 + fade + 0.05);
       },
+    };
+  }
+  /* iPhone: o motor de áudio do navegador fica mudo com a chave do silencioso. Um <audio> tocando um
+     silêncio em loop (iniciado dentro do toque) muda isso, e o mesmo <audio> serve de plano B para a música. */
+  let media = null, silentUrl = null;
+  function silence() {
+    if (silentUrl) return silentUrl;
+    const n = 8000, b = new ArrayBuffer(44 + n), v = new DataView(b);
+    const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    w(36, 'data'); v.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+    return (silentUrl = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+  }
+  function unmute() { // chamar dentro do toque
+    try {
+      if (!media) { media = new Audio(); media.setAttribute('playsinline', ''); media.preload = 'auto'; }
+      media.loop = true; media.src = silence();
+      const p = media.play(); if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* sem <audio> */ }
+  }
+  let mediaUrl = null;
+  function release() {
+    if (!media) return;
+    try { media.pause(); media.removeAttribute('src'); media.load(); } catch (e) { /* nada */ }
+    if (mediaUrl) { URL.revokeObjectURL(mediaUrl); mediaUrl = null; }
+  }
+  function playMedia(bytes, fadeIn = 1.5) { // plano B: toca o MP3 pelo player do próprio celular
+    if (!media || !bytes) return null;
+    if (mediaUrl) URL.revokeObjectURL(mediaUrl);
+    mediaUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+    media.loop = false; media.src = mediaUrl;
+    let timer = null;
+    const fade = (from, to, secs, then) => {
+      clearInterval(timer);
+      const t0 = performance.now();
+      timer = setInterval(() => {
+        const k = Math.min(1, (performance.now() - t0) / (secs * 1000));
+        try { media.volume = from + (to - from) * k; } catch (e) { /* iPhone: volume fixo */ }
+        if (k >= 1) { clearInterval(timer); if (then) then(); }
+      }, 50);
+    };
+    try { media.volume = 0; } catch (e) { /* nada */ }
+    const p = media.play();
+    if (p && p.catch) p.catch(() => {});
+    fade(0, 1, fadeIn);
+    let stopped = false;
+    return {
+      time: () => media.currentTime || 0,
+      stop(f = 1.5) { if (stopped) return; stopped = true; fade(media.volume || 1, 0, f, () => media.pause()); },
     };
   }
   /* Ritmo: lê o áudio e devolve a "energia dos graves" (para pulsar) e os instantes das batidas. */
@@ -568,5 +623,5 @@ const FX = (() => {
       <svg class="skyline" viewBox="0 0 360 90" preserveAspectRatio="xMidYMax meet">${(SKYLINE[kind] || SKYLINE.home)()}</svg></div>`;
   }
 
-  return { play, soundOn, setSound, ready, resume, decode, playBuffer, analyze, session, buzz, burst, burstAt, rain, snow, fireworks, paws, dogRun, scene, sceneKey, timeOfDay, calm };
+  return { play, soundOn, setSound, ready, resume, decode, playBuffer, analyze, session, unmute, release, playMedia, buzz, burst, burstAt, rain, snow, fireworks, paws, dogRun, scene, sceneKey, timeOfDay, calm };
 })();

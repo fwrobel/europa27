@@ -702,3 +702,5 @@ select {
 .intro.v2 .sc-end.on h2 { animation: endIn 2.2s ease-out forwards; }
 @keyframes endIn { from { letter-spacing: .3em; opacity: 0; filter: blur(8px); } 40% { opacity: 1; filter: none; } to { letter-spacing: .02em; } }
 .intro.v2 .skip { z-index: 2; }
+.gate .go.wait { animation: lnIn 0s forwards, waitPulse 1.2s ease-in-out infinite; opacity: 1; cursor: default; font-size: 15px; }
+@keyframes waitPulse { 50% { opacity: .55; } }
