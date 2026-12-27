@@ -201,6 +201,7 @@ const UI_EN = {
   'Lugares': 'Seats', 'carro {c}, assento {a}': 'coach {c}, seat {a}', 'cheguem até {h}': 'be there by {h}',
   'Trem às {h}: {r}': 'Train at {h}: {r}', 'Em viagem: {r}': 'On the way: {r}', 'chegada às {h} (hora local)': 'arrives {h} (local time)',
   'Amanhã: trem às {h}': 'Tomorrow: train at {h}',
+  'troca de trem em {c} às {h}': 'change trains in {c} at {h}',
   'Começar': 'Begin', 'preparando a música…': 'getting the music ready…', 'sem som': 'no sound', 'pular abertura': 'skip intro', 'o copiloto': 'the copilot',
   'Falta {n} dia': '{n} day to go', 'Faltam {n} dias': '{n} days to go', 'Dia {n} de {total}': 'Day {n} of {total}',
   'Que viagem! ❤️': 'What a trip! ❤️', 'Boa viagem': 'Bon voyage', 'Aproveitem!': 'Enjoy!', 'Até a próxima!': 'Until next time!',
@@ -381,7 +382,7 @@ async function shareText(title, text) {
 const docLabel = (doc) => {
   if (!doc.rotulo) return 'PDF';
   const m = doc.rotulo.match(/^Comprovante (\d+)$/);
-  return m ? t('Comprovante {n}', { n: m[1] }) : doc.rotulo;
+  return m ? t('Comprovante {n}', { n: m[1] }) : doc.rotulo.split(' · ').map((x) => d(x)).join(' · ');
 };
 const pdfLinks = (list) => (list || []).map((doc) =>
   `<a class="doclink" href="#/doc/${doc.id}">📄 ${esc(docLabel(doc))}</a>`).join(' ');
@@ -435,8 +436,9 @@ function moveCard(m) {
 function flightDetails(m) {
   const parts = [];
   if (m.tipo !== 'Voo' && m.trechos && m.trechos.length) {
-    const legs = m.trechos.map((l) => `<div class="leg"><div><b>🚆 ${esc(l.voo)}</b>${m.chegarAte ? ` <span class="muted">· ${t('cheguem até {h}', { h: m.chegarAte })}</span>` : ''}</div>
-      ${l.assentos ? `<div class="muted">💺 ${Object.entries(l.assentos).map(([who, v]) => { const [c, a] = String(v).split('/'); return `${esc(who)}: ${t('carro {c}, assento {a}', { c: esc(c), a: esc(a || '—') })}`; }).join(' · ')}</div>` : ''}</div>`).join('');
+    const legs = m.trechos.map((l, i) => { const by = 'chegarAte' in l ? l.chegarAte : (i === 0 ? m.chegarAte : null); return `<div class="leg"><div><b>🚆 ${esc(d(l.voo))}</b>${by ? ` <span class="muted">· ${t('cheguem até {h}', { h: by })}</span>` : ''}</div>
+      ${l.nota ? `<div class="muted">${esc(d(l.nota))}</div>` : ''}
+      ${l.assentos ? `<div class="muted">💺 ${Object.entries(l.assentos).map(([who, v]) => { const [c, a] = String(v).split('/'); return `${esc(who)}: ${t('carro {c}, assento {a}', { c: esc(c), a: esc(a || '—') })}`; }).join(' · ')}</div>` : ''}</div>`; }).join('');
     parts.push(`<div class="legs"><div class="kicker"><span>${t('Lugares')}</span></div>${legs}</div>`);
   } else if (m.trechos && m.trechos.length) {
     const legs = m.trechos.map((l) => {
@@ -1607,7 +1609,7 @@ function agoraItems(now) {
         href: '#/reservas/transportes', label: t('🎫 Ver bilhetes'), internal: true });
     } else if (m.horaChegada && minsIn(b) < hmMin(m.horaChegada)) {
       items.push({ pr: 0, icon: '🚄', tone: 'now', title: t('Em viagem: {r}', { r: route(m.trecho) }),
-        sub: t('chegada às {h} (hora local)', { h: m.horaChegada }), pct: (mA - dep) / Math.max(1, hmMin(m.horaChegada) - (minsIn(b) - mA) - dep) });
+        sub: t('chegada às {h} (hora local)', { h: m.horaChegada }) + (m.troca && mA < hmMin(m.troca.hora) ? ' · ' + t('troca de trem em {c} às {h}', { c: esc(d(m.troca.cidade)), h: m.troca.hora }) : ''), pct: (mA - dep) / Math.max(1, hmMin(m.horaChegada) - (minsIn(b) - mA) - dep) });
     }
   });
   day.transportes.map((i) => T.transportes[i]).filter((m) => !m.hora && !arrived && mins < 20 * 60).forEach((m) => items.push({
