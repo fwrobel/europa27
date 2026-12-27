@@ -917,3 +917,4 @@ html[data-theme="neon"] .intro.v2::after {
 @media (prefers-reduced-motion: reduce) {
   html[data-theme="neon"] .ngrid, html[data-theme="neon"] .intro.v2::after { animation: none; }
 }
+.track .ptrain { width: auto; fill: none; font-size: 20px; line-height: 1; margin: -14px 0 0 -12px; transform: scaleX(-1); }

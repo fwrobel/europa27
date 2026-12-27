@@ -198,6 +198,9 @@ const UI_EN = {
   'Bom momento para ligar!': 'Good time to call!', 'até {h} (aí)': 'until {h} (your time)', 'em {c}: {h}': 'in {c}: {h}',
   'Melhor hora para ligar': 'Best time to call', '(aí)': '(your time)', '{a}–{b} em {c}': '{a}–{b} in {c}',
   'Tema': 'Theme', 'Clássico': 'Classic', 'O tema fica salvo só neste celular. O Clássico é o padrão.': 'The theme is saved on this phone only. Classic is the default.',
+  'Lugares': 'Seats', 'carro {c}, assento {a}': 'coach {c}, seat {a}', 'cheguem até {h}': 'be there by {h}',
+  'Trem às {h}: {r}': 'Train at {h}: {r}', 'Em viagem: {r}': 'On the way: {r}', 'chegada às {h} (hora local)': 'arrives {h} (local time)',
+  'Amanhã: trem às {h}': 'Tomorrow: train at {h}',
   'Começar': 'Begin', 'preparando a música…': 'getting the music ready…', 'sem som': 'no sound', 'pular abertura': 'skip intro', 'o copiloto': 'the copilot',
   'Falta {n} dia': '{n} day to go', 'Faltam {n} dias': '{n} days to go', 'Dia {n} de {total}': 'Day {n} of {total}',
   'Que viagem! ❤️': 'What a trip! ❤️', 'Boa viagem': 'Bon voyage', 'Aproveitem!': 'Enjoy!', 'Até a próxima!': 'Until next time!',
@@ -431,7 +434,11 @@ function moveCard(m) {
 
 function flightDetails(m) {
   const parts = [];
-  if (m.trechos && m.trechos.length) {
+  if (m.tipo !== 'Voo' && m.trechos && m.trechos.length) {
+    const legs = m.trechos.map((l) => `<div class="leg"><div><b>🚆 ${esc(l.voo)}</b>${m.chegarAte ? ` <span class="muted">· ${t('cheguem até {h}', { h: m.chegarAte })}</span>` : ''}</div>
+      ${l.assentos ? `<div class="muted">💺 ${Object.entries(l.assentos).map(([who, v]) => { const [c, a] = String(v).split('/'); return `${esc(who)}: ${t('carro {c}, assento {a}', { c: esc(c), a: esc(a || '—') })}`; }).join(' · ')}</div>` : ''}</div>`).join('');
+    parts.push(`<div class="legs"><div class="kicker"><span>${t('Lugares')}</span></div>${legs}</div>`);
+  } else if (m.trechos && m.trechos.length) {
     const legs = m.trechos.map((l) => {
       const route_ = l.de ? `${esc(l.de)} ${esc(l.sai || '')} → ${esc(l.para)} ${esc(l.chega || '')}` : '';
       const seats = l.assentos ? Object.entries(l.assentos) : [];
@@ -1320,7 +1327,7 @@ function tickLive() {
     big = t('Bem-vindos a {c}! Hora local: {h}', { c: dest, h: localHM(now, zb, j.m.dataChegada) });
   }
   box.innerHTML = `<div class="kicker">${kicker}</div><h3>${icon} ${esc(orig)} → ${esc(dest)}</h3><div class="livebig">${big}</div>
-    ${pct != null ? `<div class="track"><div class="fill" style="width:${(pct * 100).toFixed(2)}%"></div><svg class="pplane" style="left:${(pct * 100).toFixed(2)}%" viewBox="-14 -11 28 22"><path d="${PLANE}"/></svg></div>` : ''}
+    ${pct != null ? `<div class="track"><div class="fill" style="width:${(pct * 100).toFixed(2)}%"></div>${j.m.tipo === 'Voo' ? `<svg class="pplane" style="left:${(pct * 100).toFixed(2)}%" viewBox="-14 -11 28 22"><path d="${PLANE}"/></svg>` : `<span class="pplane ptrain" style="left:${(pct * 100).toFixed(2)}%">🚄</span>`}</div>` : ''}
     ${lines.map((l) => `<p class="small muted">${l}</p>`).join('')}`;
 }
 /* Conversor de moeda: rápido, offline, com a taxa da planilha (efetiva = cotação + margem de câmbio). */
@@ -1579,14 +1586,32 @@ function agoraItems(now) {
 
   // depois do check-in do dia, o trem já ficou para trás
   const arrived = day.checkin != null && mins >= hmMin(T.estadias[day.checkin].checkin || '15:00');
+  const tzCity = (c) => CITY_TZ[FX.sceneKey(c)] || HOME_TZ;
+  const minsIn = (c) => { const z = zoned(nowMs(), tzCity(c)); return z.h * 60 + z.m; };
+  const timed = day.transportes.map((i) => T.transportes[i]).filter((m) => m.hora && m.tipo !== 'Voo');
   if (late && !cur) items.push({ pr: 0, icon: '😴', title: t('Hora de descansar'), sub: t('Amanhã tem mais Europa!') });
   if (day.checkout != null && day.checkout !== day.estadia) {
     const st = T.estadias[day.checkout], co = hmMin(st.checkout || '11:00');
-    if (mins < co) items.push({ pr: co - mins <= 90 ? 1 : 3, icon: '🧳', tone: co - mins <= 60 ? 'warn' : '', title: t('Check-out até {h}', { h: st.checkout || '11:00' }),
+    const trainFirst = day.transportes.map((i) => T.transportes[i]).some((m) => m.hora && hmMin(m.hora) < co);
+    if (mins < co && !trainFirst) items.push({ pr: co - mins <= 90 ? 1 : 3, icon: '🧳', tone: co - mins <= 60 ? 'warn' : '', title: t('Check-out até {h}', { h: st.checkout || '11:00' }),
       sub: `${t('faltam {t}', { t: inMin(co - mins) })} · ${esc(st.hotel || cityName(st.cidade))}` });
   }
+  timed.forEach((m) => {
+    const [a, b] = m.trecho.split('→').map((x) => x.trim());
+    const mA = minsIn(a), dep = hmMin(m.hora);
+    if (mA < dep) {
+      const left = dep - mA, cut = m.chegarAte ? hmMin(m.chegarAte) : dep - 30;
+      items.push({ pr: left <= 180 ? 0 : 2, icon: '🚆', tone: left <= 90 ? 'warn' : '',
+        title: t('Trem às {h}: {r}', { h: m.hora, r: route(m.trecho) }),
+        sub: `${t('faltam {t}', { t: inMin(left) })}${mA < cut ? ' · ' + t('cheguem até {h}', { h: m.chegarAte || '' }) : ''}${m.companhia ? ' · ' + esc(m.companhia) : ''}`,
+        href: '#/reservas/transportes', label: t('🎫 Ver bilhetes'), internal: true });
+    } else if (m.horaChegada && minsIn(b) < hmMin(m.horaChegada)) {
+      items.push({ pr: 0, icon: '🚄', tone: 'now', title: t('Em viagem: {r}', { r: route(m.trecho) }),
+        sub: t('chegada às {h} (hora local)', { h: m.horaChegada }), pct: (mA - dep) / Math.max(1, hmMin(m.horaChegada) - (minsIn(b) - mA) - dep) });
+    }
+  });
   day.transportes.map((i) => T.transportes[i]).filter((m) => !m.hora && !arrived && mins < 20 * 60).forEach((m) => items.push({
-    pr: 2, icon: '🚆', title: t('Hoje tem trem: {r}', { r: route(m.trecho) }), sub: t('Confiram o horário no bilhete.'), href: '#/reservas', label: t('🎫 Ver bilhetes'), internal: true }));
+    pr: 2, icon: '🚆', title: t('Hoje tem trem: {r}', { r: route(m.trecho) }), sub: t('Confiram o horário no bilhete.'), href: '#/reservas/transportes', label: t('🎫 Ver bilhetes'), internal: true }));
   if (cur) {
     const a0 = hmMin(cur.inicio), a1 = endOf(cur);
     items.push({ pr: 0, icon: '▶️', tone: 'now', title: esc(d(cur.atividade)), pct: (mins - a0) / Math.max(1, a1 - a0),
@@ -1612,8 +1637,9 @@ function agoraItems(now) {
       const st = T.estadias[tom.checkout];
       items.push({ pr: 5, icon: '🧳', title: t('Amanhã: check-out até {h}', { h: st.checkout || '11:00' }), sub: t('Deixem as malas quase prontas hoje à noite.') });
     }
-    tom.transportes.map((i) => T.transportes[i]).forEach((m) => items.push(m.hora
+    tom.transportes.map((i) => T.transportes[i]).forEach((m) => items.push(m.hora && m.tipo === 'Voo'
       ? { pr: 2, icon: '✈️', title: t('Amanhã: voo às {h}', { h: m.hora }), sub: t('Despertador cedo ⏰ e cheguem 3 h antes.') }
+      : m.hora ? { pr: 2, icon: '🚆', title: t('Amanhã: trem às {h}', { h: m.hora }), sub: `${esc(route(m.trecho))}${m.chegarAte ? ' · ' + t('cheguem até {h}', { h: m.chegarAte }) : ''}` }
       : { pr: 5, icon: '🚆', title: t('Amanhã: trem {r}', { r: route(m.trecho) }), sub: t('Confiram o horário no bilhete.') }));
     const first = tom.agenda.map((i) => T.agenda[i]).filter((a) => a.inicio).sort((a, b) => hmMin(a.inicio) - hmMin(b.inicio))[0];
     if (first) items.push({ pr: 6, icon: '🌅', title: t('Amanhã começa às {h}', { h: first.inicio }), sub: esc(d(first.atividade)) });
@@ -1626,7 +1652,14 @@ function tickAgora() {
   if (!box) return;
   // hora da cidade onde vocês estão (mesmo que o fuso do celular não tenha mudado)
   const dd = T.dias.find((x) => x.data === todayISO());
-  const tz = dd && dd.estadia != null ? CITY_TZ[FX.sceneKey(T.estadias[dd.estadia].cidade)] : null;
+  let tz = dd && dd.estadia != null ? CITY_TZ[FX.sceneKey(T.estadias[dd.estadia].cidade)] : null;
+  // dia de trem/voo: até chegar, vale a hora da cidade de partida
+  const trip = dd && dd.transportes.map((i) => T.transportes[i]).find((m) => m.hora && m.horaChegada && m.dataChegada === dd.data);
+  if (trip) {
+    const [a, b] = trip.trecho.split('→').map((x) => x.trim());
+    const zb = zoned(nowMs(), CITY_TZ[FX.sceneKey(b)] || HOME_TZ);
+    if (zb.h * 60 + zb.m < hmMin(trip.horaChegada)) tz = CITY_TZ[FX.sceneKey(a)] || tz;
+  }
   const z = tz ? zoned(nowMs(), tz) : null;
   const now = z ? { getHours: () => z.h, getMinutes: () => z.m } : new Date(nowMs());
   const key = `${todayISO()} ${now.getHours()}:${now.getMinutes()} ${LANG}`;
