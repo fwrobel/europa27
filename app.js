@@ -2284,7 +2284,13 @@ const ROUTES = {
 };
 
 let lastTab = null;
+// posição da rolagem de cada tela, para voltar exatamente de onde saiu
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+const scrollPos = {};
+let lastHash = '', lastBack = '';
 function render() {
+  if (lastHash) scrollPos[lastHash] = window.scrollY;
+  const prevHash = lastHash, prevBack = lastBack;
   if (stopSnow) { stopSnow(); stopSnow = null; }
   clearInterval(liveTimer); clearTimeout(idleTimer); idleTimer = null; clearTimeout(findTimer);
   const [name, arg] = location.hash.replace(/^#\/?/, '').split('/');
@@ -2310,7 +2316,18 @@ function render() {
   if (lastTab && lastTab !== view.tab) FX.play('tap');
   lastTab = view.tab;
   if (view.after) view.after();
-  window.scrollTo(0, 0);
+  lastHash = location.hash || '#/hoje'; lastBack = view.back || '';
+  const returning = prevBack && prevBack === lastHash && scrollPos[lastHash] != null;
+  window.scrollTo(0, returning ? scrollPos[lastHash] : 0);
+  if (returning) {
+    // destaca o item de onde veio (ex.: o dia aberto no Roteiro), trazendo-o para a tela se preciso
+    const from = [...viewEl.querySelectorAll('a[href]')].find((a) => a.getAttribute('href') === prevHash);
+    if (from) {
+      const r = from.getBoundingClientRect();
+      if (r.top < 70 || r.bottom > innerHeight - 80) from.scrollIntoView({ block: 'center' });
+      from.classList.remove('backhere'); void from.offsetWidth; from.classList.add('backhere');
+    }
+  }
   renderedDay = todayISO();
 }
 

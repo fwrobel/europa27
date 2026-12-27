@@ -918,3 +918,8 @@ html[data-theme="neon"] .intro.v2::after {
   html[data-theme="neon"] .ngrid, html[data-theme="neon"] .intro.v2::after { animation: none; }
 }
 .track .ptrain { width: auto; fill: none; font-size: 20px; line-height: 1; margin: -14px 0 0 -12px; transform: scaleX(-1); }
+
+/* ao voltar para a lista: o item de onde veio pisca de leve */
+.backhere { animation: backHere 1.4s ease-out; }
+@keyframes backHere { 0%, 30% { box-shadow: 0 0 0 3px var(--terra); } 100% { box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .backhere { animation: none; } }
